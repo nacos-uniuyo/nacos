@@ -36,7 +36,6 @@ import graduateTraineeImg from "@/assets/images/opportunities/graduate-trainee.j
 import hackathonSponsorshipImg from "@/assets/images/opportunities/hackathon-sponsorship.jpg";
 import researchGrantImg from "@/assets/images/opportunities/research-grant.jpg";
 import siwesSoftwareInternImg from "@/assets/images/opportunities/siwes-software-intern.jpg";
-import deanPhoto from "@/assets/images/dean.webp";
 import hodPlaceholderImg from "@/assets/images/hod-placeholder.webp";
 
 /**
@@ -610,7 +609,7 @@ export const roster: PersonSummary[] = [
     tier: "staff",
     sessionSlug: "2024-2025",
     departmentSlug: null,
-    photoUrl: deanPhoto.src,
+    photoUrl: null,
     isFeaturedHomepage: false,
     quote: "Fostering academic excellence, empirical scientific research, and cross-disciplinary computing leadership across the University of Uyo.",
     email: "dean.computing@uniuyo.edu.ng",

@@ -107,6 +107,8 @@ export const platformSettingValue = z.discriminatedUnion("kind", [
     body: z.string().min(1),
     authorName: z.string().min(1),
     authorTitle: z.string().min(1),
+    photoUrl: z.string().nullable().optional(),
+    photoPublicId: z.string().nullable().optional(),
   }),
 ]);
 

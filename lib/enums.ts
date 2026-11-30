@@ -3,7 +3,7 @@
  * a category or a role is one edit rather than two that can drift apart.
  */
 
-export const roleNames = ["user", "department_editor", "admin"] as const;
+export const roleNames = ["user", "admin"] as const;
 
 export const roleTiers = ["elected_exco", "aide", "dev_team", "alumni", "staff"] as const;
 

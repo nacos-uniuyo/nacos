@@ -1,10 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Loader2, RotateCcw, Save } from "lucide-react";
+import { ArrowLeft, Loader2, RotateCcw, Save, Upload, X } from "lucide-react";
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
+import { ImageCropDialog } from "@/components/dashboard/ImageCropDialog";
+import { uploadImageToCloudinary } from "@/lib/upload";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { ErrorState } from "@/components/dashboard/DashboardStates";
 import { RichTextRenderer } from "@/components/RichTextRenderer";
@@ -37,6 +41,8 @@ const emptyMessage: DeansMessageInput = {
   body: "",
   authorName: "",
   authorTitle: "",
+  photoUrl: null,
+  photoPublicId: null,
 };
 
 export default function DeansMessagePage() {
@@ -46,7 +52,7 @@ export default function DeansMessagePage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <Link
-          href="/dashboard/admin"
+          href="/dashboard/control-center"
           className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" />
@@ -71,6 +77,8 @@ export default function DeansMessagePage() {
                   body: data.body,
                   authorName: data.authorName,
                   authorTitle: data.authorTitle,
+                  photoUrl: data.photoUrl ?? null,
+                  photoPublicId: data.photoPublicId ?? null,
                 }
               : emptyMessage
           }
@@ -88,6 +96,37 @@ function DeansMessageEditor({ saved }: { saved: DeansMessageInput }) {
   });
   const preview = useWatch({ control: form.control });
   const { isDirty } = form.formState;
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [pendingCrop, setPendingCrop] = useState<{ src: string; name: string } | null>(null);
+
+  function handlePhotoChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setPendingCrop({ src: URL.createObjectURL(file), name: file.name });
+  }
+
+  function closeCropDialog() {
+    if (pendingCrop) {
+      URL.revokeObjectURL(pendingCrop.src);
+      setPendingCrop(null);
+    }
+  }
+
+  async function handleCroppedUpload(croppedFile: File) {
+    closeCropDialog();
+    setPhotoUploading(true);
+    try {
+      const uploaded = await uploadImageToCloudinary(croppedFile);
+      form.setValue("photoUrl", uploaded.secureUrl, { shouldDirty: true });
+      form.setValue("photoPublicId", uploaded.publicId, { shouldDirty: true });
+      toast.success("Photo uploaded. Save to publish.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Image upload failed.");
+    } finally {
+      setPhotoUploading(false);
+    }
+  }
 
   const saveMutation = trpc.admin.updateDeansMessage.useMutation({
     onSuccess: (message) => {
@@ -98,6 +137,8 @@ function DeansMessageEditor({ saved }: { saved: DeansMessageInput }) {
         body: message.body,
         authorName: message.authorName,
         authorTitle: message.authorTitle,
+        photoUrl: message.photoUrl ?? null,
+        photoPublicId: message.photoPublicId ?? null,
       });
       toast.success("Dean's message saved", {
         description: "The homepage now shows the new message.",
@@ -107,7 +148,14 @@ function DeansMessageEditor({ saved }: { saved: DeansMessageInput }) {
   });
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+    <>
+      <ImageCropDialog
+        imageSrc={pendingCrop?.src ?? null}
+        fileName={pendingCrop?.name ?? "portrait.webp"}
+        onClose={closeCropDialog}
+        onConfirm={handleCroppedUpload}
+      />
+      <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
       <Form {...form}>
         <form onSubmit={form.handleSubmit((values) => saveMutation.mutate(values))}>
           <Card className="rounded-2xl shadow-2xs">
@@ -116,7 +164,59 @@ function DeansMessageEditor({ saved }: { saved: DeansMessageInput }) {
             </CardHeader>
             {/* Locked while saving, so nothing typed during the request is lost on reset. */}
             <CardContent>
-              <fieldset disabled={saveMutation.isPending} className="flex min-w-0 flex-col gap-4">
+              <fieldset disabled={saveMutation.isPending || photoUploading} className="flex min-w-0 flex-col gap-4">
+                <div className="flex items-center gap-4">
+                  {preview.photoUrl ? (
+                    <Image
+                      src={preview.photoUrl}
+                      alt={preview.authorName || "Dean portrait"}
+                      width={64}
+                      height={64}
+                      className="size-16 shrink-0 rounded-full border object-cover"
+                    />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="size-16 shrink-0 rounded-full border bg-muted"
+                    />
+                  )}
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium">Dean&apos;s photo</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button type="button" variant="outline" size="sm" asChild disabled={photoUploading}>
+                        <label className="cursor-pointer">
+                          {photoUploading ? (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="size-3.5" />
+                          )}
+                          {photoUploading ? "Uploading..." : preview.photoUrl ? "Change photo" : "Upload photo"}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            className="sr-only"
+                            onChange={handlePhotoChange}
+                          />
+                        </label>
+                      </Button>
+                      {preview.photoUrl ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            form.setValue("photoUrl", null, { shouldDirty: true });
+                            form.setValue("photoPublicId", null, { shouldDirty: true });
+                          }}
+                        >
+                          <X className="size-3.5" />
+                          Remove
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+
                 <FormField
                   control={form.control}
                   name="heading"
@@ -241,6 +341,7 @@ function DeansMessageEditor({ saved }: { saved: DeansMessageInput }) {
         </CardContent>
       </Card>
     </div>
+    </>
   );
 }
 

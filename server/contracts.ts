@@ -234,7 +234,8 @@ export const deansMessageSummary = z.object({
   body: z.string().min(1),
   authorName: z.string().min(1),
   authorTitle: z.string().min(1),
-  portraitUrl: z.string().nullable().optional(),
+  photoUrl: z.string().nullable().optional(),
+  photoPublicId: z.string().nullable().optional(),
 });
 
 export type DeansMessageSummary = z.infer<typeof deansMessageSummary>;
@@ -261,6 +262,8 @@ export const deansMessageInput = z.object({
     .trim()
     .min(1, "Add the author's title.")
     .max(128, "Keep the title under 128 characters."),
+  photoUrl: z.string().url().nullable().optional(),
+  photoPublicId: z.string().nullable().optional(),
 });
 
 export type DeansMessageInput = z.infer<typeof deansMessageInput>;

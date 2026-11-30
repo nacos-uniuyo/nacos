@@ -54,7 +54,7 @@ export default function ControlCenterPage() {
             <CardDescription>The welcome note shown on the homepage, right after the hero.</CardDescription>
             <CardAction>
               <Button asChild size="sm" className="h-9 rounded-xl px-4 text-xs">
-                <Link href="/dashboard/admin/deans-message">
+                <Link href="/dashboard/deans-message">
                   Edit message
                   <ArrowRight className="size-3.5" />
                 </Link>

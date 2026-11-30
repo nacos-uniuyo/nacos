@@ -153,10 +153,10 @@ export function DashboardSidebar(props: React.ComponentProps<typeof Sidebar>) {
 
   const facultyAdminLinks: SidebarLinkItem[] = isAdmin
     ? [
-        { title: "Control Center", url: "/dashboard/admin", icon: IconSettings, exact: true },
+        { title: "Control Center", url: "/dashboard/control-center", icon: IconSettings, exact: true },
         {
           title: "Dean's message",
-          url: "/dashboard/admin/deans-message",
+          url: "/dashboard/deans-message",
           icon: IconMessage,
           exact: false,
         },

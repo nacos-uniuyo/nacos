@@ -30,18 +30,6 @@ export const protectedProcedure = t.procedure.use(({ ctx, next }) => {
   return next({ ctx: { ...ctx, session: requireSession(ctx.session) } });
 });
 
-/**
- * Admins pass this guard as well as department editors. Department scoping is
- * checked inside each procedure, where the target department is known.
- */
-export const departmentEditorProcedure = t.procedure.use(({ ctx, next }) => {
-  const session = requireSession(ctx.session);
-  if (session.role !== "department_editor" && session.role !== "admin") {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Department editors only." });
-  }
-  return next({ ctx: { ...ctx, session } });
-});
-
 export const adminProcedure = t.procedure.use(({ ctx, next }) => {
   const session = requireSession(ctx.session);
   if (session.role !== "admin") {
@@ -50,17 +38,12 @@ export const adminProcedure = t.procedure.use(({ ctx, next }) => {
   return next({ ctx: { ...ctx, session } });
 });
 
-/**
- * Admins act anywhere. A department editor only acts inside the department the
- * session resolves to, so a scoped console cannot touch another department's
- * records by guessing a slug or an id.
- */
-export function assertDepartmentScope(session: Session, departmentSlug: string) {
+export const departmentEditorProcedure = adminProcedure;
+
+export function assertDepartmentScope(session: Session, _departmentSlug: string) {
   if (session.role === "admin") return;
-  if (session.role !== "department_editor" || session.departmentSlug !== departmentSlug) {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "This action is outside the department assigned to you.",
-    });
-  }
+  throw new TRPCError({
+    code: "FORBIDDEN",
+    message: "Administrators only.",
+  });
 }

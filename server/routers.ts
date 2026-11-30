@@ -189,8 +189,8 @@ const userRouter = router({
         }
       }
 
-      // Security: Department editors and admins cannot alter their department assignment via member profile
-      const isPrivileged = ctx.session.role === "department_editor" || ctx.session.role === "admin";
+      // Security: Admins cannot alter their department assignment via member profile
+      const isPrivileged = ctx.session.role === "admin";
       const updateData: { name: string; departmentId?: string | null; regNumber?: string | null } = {
         name: input.name,
       };
