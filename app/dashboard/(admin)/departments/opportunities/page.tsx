@@ -44,13 +44,20 @@ function CoordinatorOpportunitiesContent() {
     setStatusFilter(validInitial);
   }
   const [searchInput, setSearchInput] = useState("");
-  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
   const [rejectTarget, setRejectTarget] = useState<RejectTarget | null>(null);
 
   const utils = trpc.useUtils();
   const { data, isLoading, error } = trpc.coordinator.listOpportunities.useQuery({});
 
   const reviewMutation = trpc.coordinator.reviewOpportunity.useMutation({
+    onMutate: (variables) => {
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.add(variables.id);
+        return next;
+      });
+    },
     onSuccess: async (updated) => {
       await utils.coordinator.listOpportunities.invalidate();
       await utils.coordinator.getOpportunity.invalidate();
@@ -60,10 +67,16 @@ function CoordinatorOpportunitiesContent() {
           ? `"${updated.title}" approved.`
           : `Feedback sent for "${updated.title}".`,
       );
-      setRejectTarget(null);
+      setRejectTarget((prev) => (prev?.id === updated.id ? null : prev));
     },
     onError: (err) => toast.error(err.message),
-    onSettled: () => setApprovingId(null),
+    onSettled: (_data, _err, variables) => {
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(variables.id);
+        return next;
+      });
+    },
   });
 
   const allOpportunities = useMemo(() => data?.opportunities ?? [], [data]);
@@ -135,7 +148,7 @@ function CoordinatorOpportunitiesContent() {
       ) : (
         <Card className="divide-y overflow-hidden rounded-2xl py-0 shadow-2xs">
           {opportunities.map((opp) => {
-            const isApproving = approvingId === opp.id && reviewMutation.isPending;
+            const isRowPending = pendingIds.has(opp.id);
             const href = `/dashboard/departments/opportunities/${opp.slug}`;
             const prefetch = () => void utils.coordinator.getOpportunity.prefetch({ slug: opp.slug });
             return (
@@ -182,7 +195,7 @@ function CoordinatorOpportunitiesContent() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        disabled={reviewMutation.isPending}
+                        disabled={isRowPending}
                         onClick={() => setRejectTarget({ id: opp.id, title: opp.title })}
                         className="h-8 rounded-xl border-rose-500/30 bg-rose-500/8 px-3 text-xs text-rose-600 hover:bg-rose-500/15 hover:text-rose-700 dark:text-rose-400"
                       >
@@ -192,14 +205,13 @@ function CoordinatorOpportunitiesContent() {
                       <Button
                         type="button"
                         size="sm"
-                        disabled={reviewMutation.isPending}
+                        disabled={isRowPending}
                         onClick={() => {
-                          setApprovingId(opp.id);
                           reviewMutation.mutate({ id: opp.id, status: "approved" });
                         }}
                         className="h-8 rounded-xl px-3.5 text-xs"
                       >
-                        {isApproving ? (
+                        {isRowPending ? (
                           <Loader2 className="size-3.5 animate-spin" />
                         ) : (
                           <Check className="size-3.5" />
@@ -228,7 +240,7 @@ function CoordinatorOpportunitiesContent() {
         title="Request Changes"
         subject={rejectTarget?.title}
         buttonLabel="Send Feedback"
-        isPending={reviewMutation.isPending}
+        isPending={rejectTarget ? pendingIds.has(rejectTarget.id) : false}
         onConfirm={(reason) => {
           if (!rejectTarget) return;
           reviewMutation.mutate({

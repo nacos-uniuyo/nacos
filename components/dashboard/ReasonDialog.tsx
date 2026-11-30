@@ -61,7 +61,7 @@ export function ReasonDialog({
   const errorMsg = form.formState.errors.reason?.message;
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !isPending && onOpenChange(next)}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="rounded-2xl sm:max-w-md">
         <DialogHeader className="text-left">
           <DialogTitle className="text-base font-semibold">{title}</DialogTitle>
@@ -101,7 +101,6 @@ export function ReasonDialog({
               variant="outline"
               size="sm"
               onClick={() => onOpenChange(false)}
-              disabled={isPending}
               className="h-9 rounded-xl px-4 text-xs"
             >
               Cancel
