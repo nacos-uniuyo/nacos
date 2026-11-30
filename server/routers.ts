@@ -47,20 +47,8 @@ import {
 } from "./trpc";
 
 /**
- * Phase 1 contracts & Phase 4 Member Dashboard backend.
- * Public and preview procedures continue reading from mocks/portal.ts until
- * Phase 3 live query cutover, while Phase 4 Member Dashboard mutations and
- * member-specific reads interact with Neon PostgreSQL through Drizzle ORM.
+ * Portal tRPC router backed by Neon PostgreSQL through Drizzle ORM.
  */
-
-function bySlug<T extends { slug: string }>(
-  items: T[],
-  slug: string,
-  contract: z.ZodType<T>,
-) {
-  const found = items.find((item) => item.slug === slug);
-  return found ? contract.parse(found) : null;
-}
 
 /**
  * Resolves a department ID whether provided as a UUID or a slug (e.g. "computer-science").
