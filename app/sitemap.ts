@@ -1,19 +1,28 @@
 import type { MetadataRoute } from "next";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { department, opportunity, person, project, schoolSession, sessionRole } from "@/db/schema";
 import { events } from "@/lib/events";
 import { absoluteUrl } from "@/lib/site";
-import {
-  departments,
-  opportunities,
-  projects,
-  roster,
-  schoolSessions,
-} from "@/mocks/portal";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
-  const alumniPeople = roster.filter((p) => p.tier === "alumni");
-  const staffPeople = roster.filter((p) => p.tier === "staff");
+  const [departments, projects, opportunities, schoolSessions, peopleRoles] = await Promise.all([
+    db.select({ slug: department.slug }).from(department),
+    db.select({ slug: project.slug }).from(project).where(eq(project.status, "approved")),
+    db.select({ slug: opportunity.slug }).from(opportunity).where(eq(opportunity.status, "approved")),
+    db.select({ slug: schoolSession.slug }).from(schoolSession),
+    db
+      .selectDistinct({ slug: person.slug, tier: sessionRole.tier })
+      .from(sessionRole)
+      .innerJoin(person, eq(sessionRole.personId, person.id)),
+  ]);
+
+  const alumniPeople = peopleRoles.filter((p) => p.tier === "alumni");
+  const staffPeople = peopleRoles.filter((p) => p.tier === "staff");
 
   return [
     { url: absoluteUrl("/"), lastModified: now, changeFrequency: "weekly", priority: 1 },

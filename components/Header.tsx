@@ -417,6 +417,28 @@ export function Header() {
                 </Link>
               </li>
             ))}
+            <li className="pt-2 border-t border-white/15">
+              <button
+                type="button"
+                className="w-full flex items-center justify-between py-3 text-base text-white bg-transparent border-0 cursor-pointer"
+                onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+              >
+                <span>Theme</span>
+                <span className="inline-flex items-center gap-1.5 text-sm text-[var(--mint-2)]">
+                  {resolvedTheme === "dark" ? (
+                    <>
+                      <Sun className="size-4" />
+                      Light
+                    </>
+                  ) : (
+                    <>
+                      <Moon className="size-4" />
+                      Dark
+                    </>
+                  )}
+                </span>
+              </button>
+            </li>
             <li className="pt-4">
               {user ? (
                 <div className="flex flex-col gap-2">

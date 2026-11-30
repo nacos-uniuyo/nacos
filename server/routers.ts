@@ -1,32 +1,26 @@
 import { TRPCError } from "@trpc/server";
-import { and, count, desc, eq, ilike, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, or, type SQL } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { leadContributor, type PlatformSettingValue, richTextDoc } from "@/db/json";
 import {
   department,
+  event,
   facultyStaff,
+  goodwillMessage,
   opportunity,
   opportunityBookmark,
   person,
   platformSetting,
+  post,
   project,
   schoolSession,
+  sessionRole,
   user,
 } from "@/db/schema";
 import { richTextDocToText } from "@/lib/richtext";
 import { generateUniqueSlug } from "@/lib/slug";
-import {
-  departments,
-  events,
-  goodwill,
-  opportunities,
-  posts,
-  projects,
-  roster,
-  schoolSessions,
-} from "@/mocks/portal";
 import {
   deansMessageInput,
   deansMessageSummary,
@@ -377,32 +371,70 @@ const sessionRouter = router({
 /* Roster Router                                                              */
 /* -------------------------------------------------------------------------- */
 
+async function queryRoster(where?: SQL) {
+  const rows = await db
+    .select({
+      slug: person.slug,
+      fullName: person.fullName,
+      roleTitle: sessionRole.roleTitle,
+      tier: sessionRole.tier,
+      sessionSlug: schoolSession.slug,
+      departmentSlug: department.slug,
+      photoUrl: person.photoUrl,
+      isFeaturedHomepage: sessionRole.isFeaturedHomepage,
+      quote: sessionRole.quote,
+      currentRole: person.currentRole,
+      currentCompany: person.currentCompany,
+      socials: person.socials,
+      bioJson: person.bioJson,
+    })
+    .from(sessionRole)
+    .innerJoin(person, eq(sessionRole.personId, person.id))
+    .innerJoin(schoolSession, eq(sessionRole.sessionId, schoolSession.id))
+    .leftJoin(department, eq(sessionRole.departmentId, department.id))
+    .where(where)
+    .orderBy(asc(sessionRole.sortOrder), asc(person.fullName));
+
+  return z.array(personSummary).parse(
+    rows.map((row) => ({
+      slug: row.slug,
+      fullName: row.fullName,
+      roleTitle: row.roleTitle,
+      tier: row.tier,
+      sessionSlug: row.sessionSlug,
+      departmentSlug: row.departmentSlug ?? null,
+      photoUrl: row.photoUrl ?? null,
+      isFeaturedHomepage: row.isFeaturedHomepage,
+      quote: row.quote ?? null,
+      currentRole: row.currentRole ?? null,
+      currentCompany: row.currentCompany ?? null,
+      linkedinUrl: row.socials?.linkedin ?? null,
+      githubUrl: row.socials?.github ?? null,
+      portfolioUrl: row.socials?.portfolio ?? null,
+      bio: row.bioJson ? richTextDocToText(row.bioJson) : null,
+    })),
+  );
+}
+
 const rosterRouter = router({
-  list: publicProcedure.query(() => {
-    return z.array(personSummary).parse(roster);
-  }),
+  list: publicProcedure.query(() => queryRoster()),
   bySession: publicProcedure
     .input(z.object({ sessionSlug: z.string() }))
-    .query(({ input }) => {
-      const people = roster.filter((p) => p.sessionSlug === input.sessionSlug);
-      return z.array(personSummary).parse(people);
-    }),
-  alumni: publicProcedure.query(() => {
-    const people = roster.filter((p) => p.tier === "alumni");
-    return z.array(personSummary).parse(people);
-  }),
-  staff: publicProcedure.query(() => {
-    const people = roster.filter((p) => p.tier === "staff");
-    return z.array(personSummary).parse(people);
-  }),
+    .query(({ input }) => queryRoster(eq(schoolSession.slug, input.sessionSlug))),
+  alumni: publicProcedure.query(() => queryRoster(eq(sessionRole.tier, "alumni"))),
+  staff: publicProcedure.query(() => queryRoster(eq(sessionRole.tier, "staff"))),
   bySlug: publicProcedure
     .input(z.object({ slug: z.string() }))
-    .query(({ input }) => bySlug(roster, input.slug, personSummary)),
+    .query(async ({ input }) => {
+      const results = await queryRoster(eq(person.slug, input.slug));
+      const found = results[0];
+      if (!found) {
+        throw new TRPCError({ code: "NOT_FOUND", message: `No record for slug "${input.slug}"` });
+      }
+      return found;
+    }),
   /** Curated in the admin console later; the flag is on the record, not a guess. */
-  featured: publicProcedure.query(() => {
-    const people = roster.filter((p) => p.isFeaturedHomepage);
-    return z.array(personSummary).parse(people);
-  }),
+  featured: publicProcedure.query(() => queryRoster(eq(sessionRole.isFeaturedHomepage, true))),
 });
 
 /* -------------------------------------------------------------------------- */
@@ -1040,26 +1072,138 @@ const opportunityRouter = router({
 /* -------------------------------------------------------------------------- */
 
 const eventRouter = router({
-  list: publicProcedure.query(() => z.array(eventSummary).parse(events)),
+  list: publicProcedure.query(async () => {
+    const rows = await db
+      .select({
+        slug: event.slug,
+        title: event.title,
+        tagline: event.tagline,
+        startDate: event.startDate,
+        endDate: event.endDate,
+        venueName: event.venueName,
+        flyerUrl: event.flyerUrl,
+      })
+      .from(event)
+      .where(eq(event.published, true))
+      .orderBy(desc(event.startDate));
+
+    return z.array(eventSummary).parse(
+      rows.map((row) => ({
+        ...row,
+        startDate: row.startDate.toISOString(),
+        endDate: row.endDate.toISOString(),
+      })),
+    );
+  }),
   bySlug: publicProcedure
     .input(z.object({ slug: z.string() }))
-    .query(({ input }) => bySlug(events, input.slug, eventSummary)),
+    .query(async ({ input }) => {
+      const [row] = await db
+        .select({
+          slug: event.slug,
+          title: event.title,
+          tagline: event.tagline,
+          startDate: event.startDate,
+          endDate: event.endDate,
+          venueName: event.venueName,
+          flyerUrl: event.flyerUrl,
+        })
+        .from(event)
+        .where(and(eq(event.slug, input.slug), eq(event.published, true)))
+        .limit(1);
+
+      if (!row) {
+        throw new TRPCError({ code: "NOT_FOUND", message: `No record for slug "${input.slug}"` });
+      }
+
+      return eventSummary.parse({
+        ...row,
+        startDate: row.startDate.toISOString(),
+        endDate: row.endDate.toISOString(),
+      });
+    }),
 });
 
 const postRouter = router({
   list: publicProcedure
     .input(z.object({ featuredOnly: z.boolean().optional() }).optional())
-    .query(({ input }) => {
-      const filtered = input?.featuredOnly ? posts.filter((p) => p.featured) : posts;
-      return z.array(postSummary).parse(filtered);
+    .query(async ({ input }) => {
+      const where = input?.featuredOnly
+        ? and(eq(post.status, "published"), eq(post.featured, true))
+        : eq(post.status, "published");
+
+      const rows = await db
+        .select({
+          slug: post.slug,
+          title: post.title,
+          excerpt: post.excerpt,
+          publishedAt: post.publishedAt,
+          coverUrl: post.coverUrl,
+          featured: post.featured,
+        })
+        .from(post)
+        .where(where)
+        .orderBy(desc(post.publishedAt));
+
+      return z.array(postSummary).parse(
+        rows.map((row) => ({
+          ...row,
+          publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+        })),
+      );
     }),
   bySlug: publicProcedure
     .input(z.object({ slug: z.string() }))
-    .query(({ input }) => bySlug(posts, input.slug, postSummary)),
+    .query(async ({ input }) => {
+      const [row] = await db
+        .select({
+          slug: post.slug,
+          title: post.title,
+          excerpt: post.excerpt,
+          publishedAt: post.publishedAt,
+          coverUrl: post.coverUrl,
+          featured: post.featured,
+        })
+        .from(post)
+        .where(and(eq(post.slug, input.slug), eq(post.status, "published")))
+        .limit(1);
+
+      if (!row) {
+        throw new TRPCError({ code: "NOT_FOUND", message: `No record for slug "${input.slug}"` });
+      }
+
+      return postSummary.parse({
+        ...row,
+        publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+      });
+    }),
 });
 
 const goodwillRouter = router({
-  list: publicProcedure.query(() => z.array(goodwillSummary).parse(goodwill)),
+  list: publicProcedure.query(async () => {
+    const rows = await db
+      .select({
+        guestAuthor: goodwillMessage.guestAuthor,
+        messageJson: goodwillMessage.messageJson,
+        personName: person.fullName,
+        personRole: person.currentRole,
+        staffName: facultyStaff.fullName,
+        staffTitle: facultyStaff.designation,
+      })
+      .from(goodwillMessage)
+      .leftJoin(person, eq(goodwillMessage.personId, person.id))
+      .leftJoin(facultyStaff, eq(goodwillMessage.staffId, facultyStaff.id))
+      .where(eq(goodwillMessage.isActive, true))
+      .orderBy(asc(goodwillMessage.sortOrder));
+
+    return z.array(goodwillSummary).parse(
+      rows.map((row) => ({
+        authorName: row.guestAuthor?.name ?? row.staffName ?? row.personName ?? "Guest",
+        authorTitle: row.guestAuthor?.title ?? row.staffTitle ?? row.personRole ?? "",
+        message: richTextDocToText(row.messageJson),
+      })),
+    );
+  }),
 });
 
 const settingRouter = router({
