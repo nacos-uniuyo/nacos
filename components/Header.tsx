@@ -320,12 +320,22 @@ export function Header() {
                 ) : null}
               </div>
             ) : (
-              <Link
-                href="/login"
-                className="inline-flex items-center justify-center gap-2 min-h-10 px-4.5 rounded-full border-[1.5px] border-[var(--gold)] bg-[rgba(216,180,92,0.08)] text-white text-[13.5px] font-semibold no-underline cursor-pointer whitespace-nowrap transition-all hover:bg-[var(--gold)] hover:text-[var(--forest)] hover:-translate-y-0.5"
-              >
-                Sign In
-              </Link>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                  onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+                  className="inline-flex items-center justify-center size-10 rounded-full border border-white/25 bg-transparent text-white cursor-pointer transition-colors hover:bg-white/10"
+                >
+                  {resolvedTheme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+                </button>
+                <Link
+                  href="/login"
+                  className="inline-flex items-center justify-center gap-2 min-h-10 px-4.5 rounded-full border-[1.5px] border-[var(--gold)] bg-[rgba(216,180,92,0.08)] text-white text-[13.5px] font-semibold no-underline cursor-pointer whitespace-nowrap transition-all hover:bg-[var(--gold)] hover:text-[var(--forest)] hover:-translate-y-0.5"
+                >
+                  Sign In
+                </Link>
+              </div>
             )}
           </div>
 
