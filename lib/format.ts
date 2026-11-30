@@ -20,8 +20,7 @@ export const opportunityTypeLabels = {
 
 export const roleLabels = {
   user: "Member",
-  department_editor: "Department Coordinator",
-  admin: "Faculty Administrator",
+  admin: "Administrator",
 } satisfies Record<RoleName, string>;
 
 export function formatDate(value: Date | string) {

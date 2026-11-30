@@ -28,7 +28,7 @@ export function useDashboardSession() {
   const role: RoleName = roleNames.find((candidate) => candidate === user?.role) ?? "user";
   const isAuthenticated = Boolean(user);
   const isAdmin = isAuthenticated && role === "admin";
-  const isCoordinator = isAuthenticated && (role === "department_editor" || role === "admin");
+  const isCoordinator = isAdmin;
 
   return {
     session,

@@ -36,7 +36,6 @@ import graduateTraineeImg from "@/assets/images/opportunities/graduate-trainee.j
 import hackathonSponsorshipImg from "@/assets/images/opportunities/hackathon-sponsorship.jpg";
 import researchGrantImg from "@/assets/images/opportunities/research-grant.jpg";
 import siwesSoftwareInternImg from "@/assets/images/opportunities/siwes-software-intern.jpg";
-import deanPhoto from "@/assets/images/dean.webp";
 import hodPlaceholderImg from "@/assets/images/hod-placeholder.webp";
 
 /**
@@ -610,7 +609,7 @@ export const roster: PersonSummary[] = [
     tier: "staff",
     sessionSlug: "2024-2025",
     departmentSlug: null,
-    photoUrl: deanPhoto.src,
+    photoUrl: null,
     isFeaturedHomepage: false,
     quote: "Fostering academic excellence, empirical scientific research, and cross-disciplinary computing leadership across the University of Uyo.",
     email: "dean.computing@uniuyo.edu.ng",
@@ -940,10 +939,3 @@ export const goodwill: GoodwillSummary[] = [
       "Every set leaves behind a record. This portal is how the record survives the handover from one administration to the next.",
   },
 ];
-
-export const deansMessage = {
-  heading: "Welcome to the Faculty of Computing",
-  body: "On behalf of the faculty and leadership of the University of Uyo, I welcome both returning students and fresh minds stepping into the world of computing. Our commitment is to foster genuine technical capacity, ethical leadership, and impactful innovation. Engage deeply with your studies, collaborate across departments, and build tools that solve tangible problems for our society.",
-  authorName: "Prof. Uduak A. Umoh",
-  authorTitle: "Dean, Faculty of Computing",
-};

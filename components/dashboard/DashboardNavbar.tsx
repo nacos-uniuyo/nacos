@@ -404,7 +404,6 @@ function NotificationsPopover({
 
 const compactRoleLabels: Record<RoleName, string> = {
   user: "Member",
-  department_editor: "Coordinator",
   admin: "Admin",
 };
 

@@ -5,8 +5,8 @@ import { auth } from "@/lib/auth";
 
 export type Session = {
   userId: string;
-  role: "user" | "department_editor" | "admin";
-  /** Set for department editors, null for global roles. */
+  role: "user" | "admin";
+  /** Null for global roles. */
   departmentSlug: string | null;
   departmentId: string | null;
   email: string;
