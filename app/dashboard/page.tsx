@@ -102,7 +102,7 @@ export default function DashboardOverviewPage() {
         icon: Briefcase,
         tone: "sky" as const,
         status: o.status,
-        href: "/dashboard/opportunities",
+        href: "/dashboard/opportunities?tab=mine",
         actionLabel: "View",
       } satisfies ActivityFeedItem,
     }));
@@ -234,7 +234,7 @@ export default function DashboardOverviewPage() {
                 void utils.project.mySubmissions.prefetch();
                 return;
               }
-              if (item.href === "/dashboard/opportunities") {
+              if (item.href === "/dashboard/opportunities?tab=mine") {
                 void utils.opportunity.mySubmissions.prefetch();
               }
             }}

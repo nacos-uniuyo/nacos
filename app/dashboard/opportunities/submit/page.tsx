@@ -74,7 +74,7 @@ export default function SubmitOpportunityPage() {
       utils.opportunity.mySubmissions.invalidate();
       utils.user.getDashboardStats.invalidate();
       toast.success(`"${res.title}" saved.`);
-      router.push("/dashboard/opportunities");
+      router.push("/dashboard/opportunities?tab=mine");
     },
     onError: (err) => toast.error(err.message),
   });
