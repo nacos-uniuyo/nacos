@@ -27,7 +27,7 @@ export type RichTextNode =
   | { type: "hardBreak" }
   | { type: "image"; attrs: { src: string; alt?: string; title?: string } };
 
-const markSchema: z.ZodType<RichTextMark> = z.discriminatedUnion("type", [
+const markSchema: z.ZodType<RichTextMark, RichTextMark> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("bold") }),
   z.object({ type: z.literal("italic") }),
   z.object({ type: z.literal("underline") }),
@@ -36,7 +36,7 @@ const markSchema: z.ZodType<RichTextMark> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("link"), attrs: z.object({ href: z.string() }) }),
 ]);
 
-const nodeSchema: z.ZodType<RichTextNode> = z.lazy(() =>
+const nodeSchema: z.ZodType<RichTextNode, RichTextNode> = z.lazy(() =>
   z.discriminatedUnion("type", [
     z.object({
       type: z.literal("text"),

@@ -23,6 +23,10 @@ const SEGMENT_LABELS: Record<string, string> = {
   notices: "Notices",
   new: "New Notice",
   admin: "Control Center",
+  "control-center": "Control Center",
+  alumni: "Alumni",
+  staff: "Staff",
+  executives: "Executives",
   "deans-message": "Dean's message",
 };
 

@@ -1,7 +1,19 @@
+import { eq, like } from "drizzle-orm";
 import { db } from "../db";
-import { opportunity, project, user, department, schoolSession } from "../db/schema";
+import {
+  opportunity,
+  person,
+  platformSetting,
+  project,
+  schoolSession,
+  sessionRole,
+  user,
+  department,
+} from "../db/schema";
 import { opportunityStatuses, opportunityTypes, projectCategories } from "../lib/enums";
-import type { RichTextDoc, LeadContributor } from "../db/json";
+import type { PlatformSettingValue, RichTextDoc, LeadContributor } from "../db/json";
+import { markdownToRichTextDoc } from "../lib/richtext";
+import { DEANS_MESSAGE_KEY } from "../server/queries/leadership";
 
 function doc(...paragraphs: string[]): RichTextDoc {
   return {
@@ -22,6 +34,30 @@ function slugify(value: string) {
 
 const unsplash = (id: string) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1200&h=675&q=80`;
+
+const unsplashPortrait = (id: string) =>
+  `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=600&h=600&q=80`;
+
+const portraitImages = [
+  unsplashPortrait("1531123897727-8f129e1688ce"),
+  unsplashPortrait("1507003211169-0a1dd7228f2d"),
+  unsplashPortrait("1573496359142-b8d87734a5a2"),
+  unsplashPortrait("1500648767791-00dcc994a43e"),
+  unsplashPortrait("1580489944761-15a19d654956"),
+  unsplashPortrait("1506794778202-cad84cf45f1d"),
+  unsplashPortrait("1534528741775-53994a69daeb"),
+  unsplashPortrait("1519085360753-af0119f7cbe7"),
+  unsplashPortrait("1544005313-94ddf0286df2"),
+  unsplashPortrait("1522075469751-3a6694fb2f61"),
+  unsplashPortrait("1517841905240-472988babdf9"),
+  unsplashPortrait("1472099645785-5658abf4ff4e"),
+  unsplashPortrait("1524504388940-b1c1722653e1"),
+  unsplashPortrait("1504257432389-52343af06ae3"),
+  unsplashPortrait("1539571696357-5a69c17a67c6"),
+  unsplashPortrait("1517365830460-955ce3ccd263"),
+  unsplashPortrait("1560250097-0b93528c311a"),
+  unsplashPortrait("1573497019940-1c28c88b4f3e"),
+];
 
 const projectImages = [
   unsplash("1517694712202-14dd9538aa97"),
@@ -1258,9 +1294,485 @@ const opportunitySeeds: OpportunitySeed[] = [
   },
 ];
 
+const initialDeansMessage = {
+  kind: "deans_message",
+  heading: "Welcome to the Faculty of Computing",
+  body: "On behalf of the faculty and leadership of the University of Uyo, I welcome both returning students and fresh minds stepping into the world of computing. Our commitment is to foster genuine technical capacity, ethical leadership, and impactful innovation. Engage deeply with your studies, collaborate across departments, and build tools that solve tangible problems for our society.",
+  authorName: "Prof. Uduak A. Umoh",
+  authorTitle: "Dean, Faculty of Computing",
+} satisfies PlatformSettingValue;
+
+const TYPE_FOCUS_COPY: Record<
+  (typeof opportunityTypes)[number],
+  { heading: string; bullets: string[]; eligibility: string; steps: string[] }
+> = {
+  siwes_it: {
+    heading: "Industrial Training Scope & Learning Outcomes",
+    bullets: [
+      "**Hands-on Engineering Practice:** Work alongside experienced technical teams on live production systems and internal tools.",
+      "**Structured Logbook & Supervision:** Receive regular check-ins aligned with UNIUYO SIWES evaluation and industrial supervisor sign-offs.",
+      "**Technical Mentorship:** Participate in weekly code reviews, architecture walkthroughs, and team retrospectives.",
+    ],
+    eligibility:
+      "Open to 300-level and 400-level students preparing for their mandatory SIWES industrial attachment, with strong fundamentals in programming, systems analysis, or networking.",
+    steps: [
+      "Prepare an updated one-page CV highlighting coursework projects, GitHub repositories, and relevant technical skills.",
+      "Obtain your official SIWES introductory letter from the Departmental Coordinator or Faculty SIWES office.",
+      "Submit your application before the stated deadline and monitor your email for technical screening dates.",
+    ],
+  },
+  scholarship: {
+    heading: "Award Benefits & Academic Support",
+    bullets: [
+      "**Financial Support:** Covers tuition stipends, research hardware, or specialized training credits depending on award tier.",
+      "**Community & Mentorship:** Direct pairing with alumni fellows, open-source maintainers, and faculty advisers.",
+      "**Showcase Opportunities:** Recipients present their outcomes at faculty seminars and national student conferences.",
+    ],
+    eligibility:
+      "Open to full-time undergraduate students in good academic standing across the Faculty of Computing who demonstrate consistent initiative and community contribution.",
+    steps: [
+      "Draft a concise statement of purpose outlining your technical goals and academic track record.",
+      "Compile supporting links to published projects, open-source contributions, or academic transcripts.",
+      "Complete the submission form early and keep a copy of your confirmation receipt for departmental records.",
+    ],
+  },
+  sponsorship: {
+    heading: "Sponsorship Package & Event Support",
+    bullets: [
+      "**Team & Event Backing:** Provides compute credits, hackathon prizes, travel stipends, or hardware kits for student builders.",
+      "**Visibility & Judging:** Winning teams receive feedback from engineering leaders and partner recruiters.",
+      "**Post-Event Incubation:** High-potential prototypes may be nominated for extended product mentorship.",
+    ],
+    eligibility:
+      "Available to registered NACOS UNIUYO student teams, technical clubs, and project cohorts building verifiable prototypes.",
+    steps: [
+      "Form a balanced team and prepare a short pitch deck or prototype demonstration.",
+      "Review the programme guidelines and confirm alignment with the sponsor focus areas.",
+      "Submit your team registration through the official portal or departmental liaison desk.",
+    ],
+  },
+  partnership: {
+    heading: "Programme Structure & Community Impact",
+    bullets: [
+      "**Structured Cohort Tracks:** Combines guided study circles, peer accountability, and hands-on workshops.",
+      "**Faculty & Alumni Access:** Connect directly with experienced engineers, researchers, and past NACOS leaders.",
+      "**Portfolio Deliverables:** Finish the cycle with documented projects, case studies, or peer-reviewed presentations.",
+    ],
+    eligibility:
+      "Open to motivated students across Computer Science, Software Engineering, Cybersecurity, Information Systems, and Data Analytics.",
+    steps: [
+      "Review the cohort schedule and confirm your weekly availability for live sessions.",
+      "Register your interest with the organizing committee or via the internal application channel.",
+      "Attend the onboarding orientation to be matched with a study group or mentor.",
+    ],
+  },
+  job: {
+    heading: "Role Responsibilities & Growth Path",
+    bullets: [
+      "**Production Delivery:** Collaborate with product designers and senior engineers to ship reliable features.",
+      "**Engineering Craft:** Write tested, maintainable code and participate actively in pull request reviews.",
+      "**Career Progression:** Clear feedback cycles designed to transition early-career talent into full-time specialists.",
+    ],
+    eligibility:
+      "Tailored for final-year students, fresh graduates, and part-time student builders with demonstrable project portfolios.",
+    steps: [
+      "Tailor your CV to emphasize shipped software, internships, and measurable technical impact.",
+      "Verify that all live demo links and public code repositories are clean and documented.",
+      "Apply directly using the official link and prepare for a practical technical interview.",
+    ],
+  },
+};
+
+function buildOpportunityArticle(seed: OpportunitySeed): RichTextDoc {
+  const focus = TYPE_FOCUS_COPY[seed.type];
+  const scopeNote =
+    seed.scopeType === "department" && seed.departmentSlug
+      ? `Targeted specifically at students within the **${seed.departmentSlug.replace(/-/g, " ")}** track, though qualified peers across the faculty are encouraged to explore the requirements.`
+      : "Open across all five departments in the Faculty of Computing at the University of Uyo.";
+
+  const markdown = [
+    `## Overview`,
+    ...seed.description,
+    `> Hosted by **${seed.orgName}** (${seed.location}). ${scopeNote}`,
+    `## ${focus.heading}`,
+    focus.bullets.map((b) => `- ${b}`).join("\n"),
+    `## Eligibility & Expectations`,
+    focus.eligibility,
+    `## How to Apply`,
+    focus.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n"),
+  ].join("\n\n");
+
+  return markdownToRichTextDoc(markdown);
+}
+
+type StaffSeed = {
+  fullName: string;
+  roleTitle: string;
+  departmentSlug: string | null;
+  currentRole: string;
+  currentCompany: string;
+  bioMarkdown: string;
+  quote: string;
+  sortOrder: number;
+  isFeaturedHomepage?: boolean;
+};
+
+const staffSeeds: StaffSeed[] = [
+  {
+    fullName: "Prof. Uduak A. Umoh",
+    roleTitle: "Dean, Faculty of Computing",
+    departmentSlug: "computer-science",
+    currentRole: "Professor of Computer Science",
+    currentCompany: "University of Uyo",
+    bioMarkdown: [
+      "## Academic Leadership & Vision",
+      "Prof. Uduak A. Umoh serves as the Dean of the Faculty of Computing at the University of Uyo, leading academic strategy, research collaborations, and curriculum modernization across all five computing departments.",
+      "Under her stewardship, the faculty has strengthened industry partnerships, expanded undergraduate research mentorship, and championed hands-on engineering across student-led communities.",
+      "### Research & Specialization",
+      "- **Soft Computing & Fuzzy Logic:** Designing adaptive decision-support models for complex, uncertain environments.",
+      "- **Applied Machine Learning:** Intelligent classification and predictive analytics for regional healthcare and agriculture.",
+      "- **Academic Mentorship:** Supervising M.Sc. and Ph.D. candidates while sponsoring undergraduate innovation tracks.",
+    ].join("\n\n"),
+    quote: "Our commitment is to foster genuine technical capacity, ethical leadership, and impactful innovation.",
+    sortOrder: 1,
+    isFeaturedHomepage: true,
+  },
+  {
+    fullName: "Dr. Ekemini A. Johnson",
+    roleTitle: "Head of Department, Computer Science",
+    departmentSlug: "computer-science",
+    currentRole: "Associate Professor",
+    currentCompany: "University of Uyo",
+    bioMarkdown: [
+      "## Departmental Stewardship",
+      "Dr. Ekemini A. Johnson leads the Department of Computer Science, overseeing undergraduate and postgraduate research in algorithms, distributed systems, and intelligent computing.",
+      "### Focus Areas",
+      "- **Algorithms & Complexity:** Teaching core theoretical computer science and competitive problem-solving.",
+      "- **Distributed Systems:** Guiding final-year research into fault-tolerant campus and cloud services.",
+      "- **Curriculum Quality:** Aligning core courses with modern systems engineering practice.",
+    ].join("\n\n"),
+    quote: "Strong theoretical foundations remain the surest multiplier for long-term engineering impact.",
+    sortOrder: 2,
+  },
+  {
+    fullName: "Dr. Akaninyene U. Obot",
+    roleTitle: "Head of Department, Software Engineering",
+    departmentSlug: "software-engineering",
+    currentRole: "Senior Lecturer",
+    currentCompany: "University of Uyo",
+    bioMarkdown: [
+      "## Engineering Curriculum & Practice",
+      "Dr. Akaninyene U. Obot coordinates the Software Engineering programme, with a focus on software architecture, DevOps practices, and industry-aligned capstone engineering.",
+      "### Key Initiatives",
+      "- **Capstone Standards:** Introducing automated testing, peer code review, and real deployment requirements in 400-level projects.",
+      "- **SIWES Industry Links:** Building recurring placement pipelines with Nigerian and remote engineering teams.",
+    ].join("\n\n"),
+    quote: "We train engineers to ship reliable, maintainable systems that solve real local problems.",
+    sortOrder: 3,
+  },
+  {
+    fullName: "Dr. Idara M. Ekpo",
+    roleTitle: "Head of Department, Cybersecurity",
+    departmentSlug: "cybersecurity",
+    currentRole: "Senior Lecturer",
+    currentCompany: "University of Uyo",
+    bioMarkdown: [
+      "## Defensive Security & Forensics",
+      "Dr. Idara M. Ekpo heads the Department of Cybersecurity, mentoring students in network defense, digital forensics, and secure systems design.",
+      "### Laboratory & Mentorship",
+      "- **Campus Security Lab:** Supervising practical packet analysis, vulnerability assessments, and ethical hacking exercises.",
+      "- **CTF & Competitions:** Advising UNIUYO cybersecurity teams competing in national Capture The Flag tournaments.",
+    ].join("\n\n"),
+    quote: "Security is not an afterthought; it is a discipline built into every layer of modern computing.",
+    sortOrder: 4,
+  },
+  {
+    fullName: "Dr. Nsikan E. Udoh",
+    roleTitle: "Head of Department, Information Systems",
+    departmentSlug: "information-systems",
+    currentRole: "Senior Lecturer",
+    currentCompany: "University of Uyo",
+    bioMarkdown: [
+      "## Enterprise Systems & Human-Centered Design",
+      "Dr. Nsikan E. Udoh leads Information Systems, bridging enterprise architecture, human-computer interaction, and digital governance.",
+      "### Research & Teaching",
+      "- **Digital Public Infrastructure:** Studying how campus and civil institutions adopt resilient record systems.",
+      "- **Usability & Accessibility:** Guiding student teams to design low-friction interfaces for real campus workflows.",
+    ].join("\n\n"),
+    quote: "Technology succeeds when it is designed around the people and institutions it serves.",
+    sortOrder: 5,
+  },
+  {
+    fullName: "Dr. Ekaette B. Inyang",
+    roleTitle: "Head of Department, Data Analytics",
+    departmentSlug: "data-analytics",
+    currentRole: "Senior Lecturer",
+    currentCompany: "University of Uyo",
+    bioMarkdown: [
+      "## Applied Analytics & Data Engineering",
+      "Dr. Ekaette B. Inyang directs the Data Analytics department, focusing on statistical learning, data engineering, and applied analytics for public policy and industry.",
+      "### Academic Focus",
+      "- **Statistical Modeling:** Equipping students to validate assumptions with reproducible quantitative methods.",
+      "- **Data Pipelines:** Teaching ETL design, warehousing, and interactive analytical storytelling.",
+    ].join("\n\n"),
+    quote: "Data literacy empowers our graduates to turn complexity into clear, verifiable decisions.",
+    sortOrder: 6,
+  },
+  {
+    fullName: "Mr. Iniobong T. Bassey",
+    roleTitle: "Staff Adviser, NACOS UNIUYO",
+    departmentSlug: "computer-science",
+    currentRole: "Lecturer I & Student Adviser",
+    currentCompany: "University of Uyo",
+    bioMarkdown: [
+      "## Student Community & Mentorship",
+      "Mr. Iniobong T. Bassey serves as the Faculty Staff Adviser to NACOS UNIUYO, guiding student leadership, technical communities, and inter-university hackathons.",
+      "### Advisory Responsibilities",
+      "- **Executive Council Guidance:** Supporting transparent governance, annual tech summits, and freshman orientation.",
+      "- **Developer Communities:** Connecting student study groups with alumni mentors and industry speakers.",
+    ].join("\n\n"),
+    quote: "Student-led communities are where classroom concepts become lifelong craft.",
+    sortOrder: 7,
+    isFeaturedHomepage: true,
+  },
+  {
+    fullName: "Engr. Utibe S. Akpan",
+    roleTitle: "Chief Faculty Technologist",
+    departmentSlug: "software-engineering",
+    currentRole: "Principal Technologist",
+    currentCompany: "University of Uyo",
+    bioMarkdown: [
+      "## Laboratories & Technical Infrastructure",
+      "Engr. Utibe S. Akpan manages the Faculty of Computing laboratories, campus network infrastructure, and hardware prototyping workspaces.",
+      "### Lab Operations",
+      "- **Hardware & Embedded Labs:** Maintaining microcontroller kits, networking racks, and workstation clusters for coursework.",
+      "- **Practical Sessions:** Assisting students during laboratory assessments and capstone hardware builds.",
+    ].join("\n\n"),
+    quote: "Hands-on lab access turns curiosity into practical engineering confidence.",
+    sortOrder: 8,
+  },
+];
+
+type AlumniSeed = {
+  fullName: string;
+  roleTitle: string;
+  departmentSlug: string;
+  sessionSlug: string;
+  honours: string;
+  quote: string;
+  currentRole: string;
+  currentCompany: string;
+  bioMarkdown: string;
+  sortOrder: number;
+  isFeaturedHomepage?: boolean;
+};
+
+const alumniSeeds: AlumniSeed[] = [
+  {
+    fullName: "Aniebiet O. Udo",
+    roleTitle: "Valedictorian & Best Graduating Student",
+    departmentSlug: "computer-science",
+    sessionSlug: "2024-2025",
+    honours: "First Class Honours (4.89 CGPA)",
+    quote: "Four years of late-night debugging, peer code reviews, and building for the UNIUYO community shaped everything I do today.",
+    currentRole: "Software Engineer",
+    currentCompany: "Paystack",
+    bioMarkdown: [
+      "## Academic Journey & Campus Leadership",
+      "Aniebiet O. Udo graduated top of the Faculty of Computing class, leading the NACOS Software Development Team and mentoring first-year students in algorithms, data structures, and modern web engineering.",
+      "> Consistent curiosity and generous peer mentorship turned every tough semester into a shared victory.",
+      "### Notable Contributions at UNIUYO",
+      "- **NACOS Software Directorate:** Architected the student portal prototypes and led weekly TypeScript workshops for 200-level and 300-level peers.",
+      "- **Capstone Research:** Built a distributed campus attendance and lab scheduling system evaluated with top distinction.",
+      "- **Open-Source Advocacy:** Guided over 30 undergraduates through their first merged pull requests during Hacktoberfest.",
+      "## Post-Graduation & Mentorship",
+      "Now working on payment reliability infrastructure at Paystack, Aniebiet remains an active reviewer for UNIUYO SIWES applicants and annual NACOS hackathon teams.",
+    ].join("\n\n"),
+    sortOrder: 1,
+    isFeaturedHomepage: true,
+  },
+  {
+    fullName: "Mfoniso E. Akpan",
+    roleTitle: "Graduating Class · Software Engineering",
+    departmentSlug: "software-engineering",
+    sessionSlug: "2024-2025",
+    honours: "First Class Honours",
+    quote: "Shipping real projects during SIWES taught me that empathy for users matters as much as clean architecture.",
+    currentRole: "Backend Engineer",
+    currentCompany: "Moniepoint",
+    bioMarkdown: [
+      "## Engineering Craft & Capstone Impact",
+      "Mfoniso E. Akpan architected multiple campus utility platforms during her undergraduate studies and represented the University of Uyo at national engineering competitions.",
+      "### Highlights & Milestones",
+      "- **Backend Systems Lead:** Designed fault-tolerant APIs for student event registration and departmental notice delivery.",
+      "- **Women in Computing Mentor:** Co-facilitated weekend backend clinics helping newcomers transition from classroom syntax to deployed services.",
+      "## Looking Ahead",
+      "At Moniepoint, she builds high-throughput settlement services while mentoring Software Engineering students preparing for their 400-level SIWES placements.",
+    ].join("\n\n"),
+    sortOrder: 2,
+    isFeaturedHomepage: true,
+  },
+  {
+    fullName: "Ubongabasi I. Essien",
+    roleTitle: "Graduating Class · Cybersecurity",
+    departmentSlug: "cybersecurity",
+    sessionSlug: "2024-2025",
+    honours: "First Class Honours",
+    quote: "The cybersecurity lab sessions gave us the discipline to think like defenders and builders at the same time.",
+    currentRole: "Security Analyst",
+    currentCompany: "Interswitch",
+    bioMarkdown: [
+      "## Security Research & CTF Leadership",
+      "Ubongabasi I. Essien led the UNIUYO Capture The Flag team and published undergraduate research on lightweight intrusion detection for campus wireless networks.",
+      "> Good security engineering begins with understanding how real systems fail under everyday operational pressure.",
+      "### Key Achievements",
+      "- **Campus Threat Monitor:** Co-engineered a passive 802.11 monitoring grid for detecting rogue access points around faculty wings.",
+      "- **Security Clinics:** Organized hands-on Linux hardening, cryptography, and web vulnerability labs for NACOS members.",
+      "## Industry Transition",
+      "Currently a Security Analyst at Interswitch, Ubongabasi advises the UNIUYO Cybersecurity student guild on blue-team defense and incident response.",
+    ].join("\n\n"),
+    sortOrder: 3,
+  },
+  {
+    fullName: "Idaraobong C. Etuk",
+    roleTitle: "Graduating Class · Data Analytics",
+    departmentSlug: "data-analytics",
+    sessionSlug: "2024-2025",
+    honours: "Second Class Upper · Best Capstone Project",
+    quote: "Good data storytelling bridges the gap between raw numbers and decisions people can act on.",
+    currentRole: "Data Engineer",
+    currentCompany: "Kuda",
+    bioMarkdown: [
+      "## Data Engineering & Academic Advising Research",
+      "Idaraobong C. Etuk built predictive academic advising pipelines for her final-year capstone and facilitated weekly Python data clinics for NACOS members.",
+      "### Academic & Community Highlights",
+      "- **Best Capstone Award:** Developed an early-warning analytics dashboard to help faculty advisers identify students needing coursework support.",
+      "- **Data Clinics:** Taught SQL, pandas, and reproducible notebook workflows to more than 120 computing undergraduates.",
+      "## Current Focus",
+      "Now a Data Engineer at Kuda, she supports analytical warehousing and volunteers as a capstone reviewer for the Data Analytics department.",
+    ].join("\n\n"),
+    sortOrder: 4,
+  },
+  {
+    fullName: "Kufreabasi D. Umoren",
+    roleTitle: "Graduating Class · Information Systems",
+    departmentSlug: "information-systems",
+    sessionSlug: "2024-2025",
+    honours: "Second Class Upper · NACOS Past President",
+    quote: "Leadership in NACOS taught me how to align diverse technical teams around a shared institutional vision.",
+    currentRole: "Product Manager",
+    currentCompany: "Flutterwave",
+    bioMarkdown: [
+      "## Institutional Leadership & Product Thinking",
+      "Kufreabasi D. Umoren served as NACOS UNIUYO President, spearheading the faculty's annual tech summit and industry mentorship programme.",
+      "> Great student institutions outlive any single executive council when processes and documentation are built to last.",
+      "### Tenure Highlights",
+      "- **Open-Track Initiative:** Championed transparent tracking of student council commitments and departmental project showcases.",
+      "- **Industry Partnerships:** Secured SIWES slots and technical workshop sponsorships across five partner technology companies.",
+      "## Continuing Engagement",
+      "Working as a Product Manager at Flutterwave, Kufreabasi partners with current student leaders on career readiness panels and product design reviews.",
+    ].join("\n\n"),
+    sortOrder: 5,
+  },
+  {
+    fullName: "Ekemini P. Okon",
+    roleTitle: "Graduating Class · Computer Science",
+    departmentSlug: "computer-science",
+    sessionSlug: "2024-2025",
+    honours: "First Class Honours",
+    quote: "Every difficult course became manageable once we started studying and building together.",
+    currentRole: "Machine Learning Engineer",
+    currentCompany: "Andela",
+    bioMarkdown: [
+      "## Applied AI & Low-Resource Language Research",
+      "Ekemini P. Okon focused on natural language processing for low-resource Nigerian languages and co-organized the faculty's AI study group.",
+      "### Research & Technical Highlights",
+      "- **Ibibio-English Speech & Text Corpus:** Curated clean evaluation datasets with student volunteers for low-resource translation benchmarks.",
+      "- **AI Study Group:** Led bi-weekly PyTorch paper reading sessions bridging theory with reproducible code.",
+      "## Post-Graduation",
+      "As a Machine Learning Engineer through Andela, Ekemini continues collaborating with UNIUYO faculty researchers on localized NLP tooling.",
+    ].join("\n\n"),
+    sortOrder: 6,
+  },
+  {
+    fullName: "Nsikakabasi J. Udofia",
+    roleTitle: "Graduating Class · Software Engineering",
+    departmentSlug: "software-engineering",
+    sessionSlug: "2024-2025",
+    honours: "Second Class Upper · Best Open Source Contributor",
+    quote: "Writing documentation and clear tests taught me more about software quality than rushing to ship features.",
+    currentRole: "Frontend Systems Engineer",
+    currentCompany: "Cowrywise",
+    bioMarkdown: [
+      "## Design Systems & Accessibility Advocacy",
+      "Nsikakabasi J. Udofia led frontend engineering for multiple campus tools, focusing on accessible interfaces that remain fast on low-bandwidth mobile connections.",
+      "### Key Contributions",
+      "- **Campus UI Kit:** Created reusable accessible form and navigation patterns adopted across student group projects.",
+      "- **Frontend Bootcamps:** Mentored 100-level and 200-level students through HTML, CSS, and TypeScript fundamentals.",
+    ].join("\n\n"),
+    sortOrder: 7,
+  },
+  {
+    fullName: "Iniubong A. Sampson",
+    roleTitle: "Graduating Class · Cybersecurity",
+    departmentSlug: "cybersecurity",
+    sessionSlug: "2024-2025",
+    honours: "First Class Honours",
+    quote: "Discipline in systems administration is the foundation of every resilient security posture.",
+    currentRole: "Cloud Security Engineer",
+    currentCompany: "SeamlessHR",
+    bioMarkdown: [
+      "## Cloud Infrastructure & Zero-Trust Systems",
+      "Iniubong A. Sampson specialized in container security and automated compliance checks during his undergraduate studies in Cybersecurity.",
+      "### Highlights",
+      "- **Lab Infrastructure Automation:** Helped standardize isolated virtual lab environments for departmental forensics coursework.",
+      "- **Peer Mentorship:** Guided junior students through networking certifications and Linux administration.",
+    ].join("\n\n"),
+    sortOrder: 8,
+  },
+  {
+    fullName: "Emediong S. Ikpe",
+    roleTitle: "Graduating Class · Information Systems",
+    departmentSlug: "information-systems",
+    sessionSlug: "2024-2025",
+    honours: "First Class Honours",
+    quote: "Listening closely to non-technical users always reveals the real problem worth solving.",
+    currentRole: "Systems Analyst",
+    currentCompany: "Sterling Bank",
+    bioMarkdown: [
+      "## Workflow Digitization & Campus Operations",
+      "Emediong S. Ikpe mapped and digitized student clearance and clinic scheduling workflows as part of her Information Systems research.",
+      "### Highlights",
+      "- **Service Design Research:** Conducted field interviews across campus administrative offices to eliminate paper bottlenecks.",
+      "- **Academic Excellence:** Maintained Dean's List standing across all four academic sessions.",
+    ].join("\n\n"),
+    sortOrder: 9,
+  },
+  {
+    fullName: "Imaobong N. Etim",
+    roleTitle: "Graduating Class · Data Analytics",
+    departmentSlug: "data-analytics",
+    sessionSlug: "2024-2025",
+    honours: "First Class Honours",
+    quote: "Clean data hygiene is quiet work, yet it decides whether an entire model can be trusted.",
+    currentRole: "Analytics Engineer",
+    currentCompany: "PiggyVest",
+    bioMarkdown: [
+      "## Reproducible Analytics & Civic Datasets",
+      "Imaobong N. Etim built open civic energy and campus transit analytics notebooks while mentoring peers in statistical reasoning.",
+      "### Highlights",
+      "- **Campus Energy Telemetry:** Analyzed facility load profiles to recommend practical power-saving schedules.",
+      "- **Community Workshops:** Co-hosted weekend data visualization challenges for computing undergraduates.",
+    ].join("\n\n"),
+    sortOrder: 10,
+  },
+];
+
 async function main() {
-  await db.delete(project);
-  await db.delete(opportunity);
+  await db.delete(project).where(like(project.slug, "seed-%"));
+  await db.delete(opportunity).where(like(opportunity.slug, "seed-%"));
+  await db.delete(person).where(like(person.slug, "seed-%"));
+  await db.delete(platformSetting).where(eq(platformSetting.key, DEANS_MESSAGE_KEY));
 
   const [users, departments, sessions] = await Promise.all([
     db.select({ id: user.id }).from(user).limit(20),
@@ -1270,9 +1782,11 @@ async function main() {
 
   if (users.length === 0) throw new Error("No users found. Create at least one user before seeding.");
   if (departments.length === 0) throw new Error("No departments found.");
+  if (sessions.length === 0) throw new Error("No school sessions found.");
 
   const departmentBySlug = new Map(departments.map((d) => [d.slug, d.id]));
   const sessionBySlug = new Map(sessions.map((s) => [s.slug, s.id]));
+  const defaultSessionId = sessionBySlug.get("2024-2025") ?? sessions[0].id;
 
   const projectRows = projectSeeds.map((seed, index) => {
     const departmentId = departmentBySlug.get(seed.departmentSlug);
@@ -1321,7 +1835,7 @@ async function main() {
       sessionId: null,
       type: seed.type,
       location: seed.location,
-      descriptionJson: doc(...seed.description),
+      descriptionJson: buildOpportunityArticle(seed),
       applyUrl: seed.applyUrl,
       hasInternalDetails: seed.hasInternalDetails ?? false,
       deadline: seed.deadline ? new Date(seed.deadline) : null,
@@ -1343,13 +1857,99 @@ async function main() {
     .onConflictDoNothing({ target: opportunity.slug })
     .returning({ id: opportunity.id });
 
+  const insertedDeansMessage = await db
+    .insert(platformSetting)
+    .values({ key: DEANS_MESSAGE_KEY, valueJson: initialDeansMessage })
+    .returning({ key: platformSetting.key });
+
+  const rosterPeople = [
+    ...staffSeeds.map((seed, index) => ({
+      slug: `seed-${slugify(seed.fullName)}`.slice(0, 128),
+      fullName: seed.fullName,
+      photoUrl: portraitImages[index % portraitImages.length],
+      currentRole: seed.currentRole,
+      currentCompany: seed.currentCompany,
+      bioJson: markdownToRichTextDoc(seed.bioMarkdown),
+    })),
+    ...alumniSeeds.map((seed, index) => ({
+      slug: `seed-${slugify(seed.fullName)}`.slice(0, 128),
+      fullName: seed.fullName,
+      photoUrl: portraitImages[(staffSeeds.length + index) % portraitImages.length],
+      currentRole: seed.currentRole,
+      currentCompany: seed.currentCompany,
+      bioJson: markdownToRichTextDoc(seed.bioMarkdown),
+    })),
+  ];
+
+  const personRows = await db
+    .insert(person)
+    .values(rosterPeople)
+    .returning({ id: person.id, slug: person.slug });
+  const personBySlug = new Map(personRows.map((p) => [p.slug, p.id]));
+
+  const staffRoleRows = staffSeeds.map((seed) => {
+    const slug = `seed-${slugify(seed.fullName)}`.slice(0, 128);
+    const personId = personBySlug.get(slug);
+    if (!personId) throw new Error(`Missing person record for ${slug}`);
+    const departmentId = seed.departmentSlug ? departmentBySlug.get(seed.departmentSlug) ?? null : null;
+
+    return {
+      personId,
+      sessionId: defaultSessionId,
+      departmentId,
+      tier: "staff" as const,
+      roleTitle: seed.roleTitle,
+      honours: null,
+      quote: seed.quote,
+      sortOrder: seed.sortOrder,
+      isFeaturedHomepage: seed.isFeaturedHomepage ?? false,
+    };
+  });
+
+  const alumniRoleRows = alumniSeeds.map((seed) => {
+    const slug = `seed-${slugify(seed.fullName)}`.slice(0, 128);
+    const personId = personBySlug.get(slug);
+    if (!personId) throw new Error(`Missing person record for ${slug}`);
+    const departmentId = departmentBySlug.get(seed.departmentSlug) ?? null;
+    const sessionId = sessionBySlug.get(seed.sessionSlug) ?? defaultSessionId;
+
+    return {
+      personId,
+      sessionId,
+      departmentId,
+      tier: "alumni" as const,
+      roleTitle: seed.roleTitle,
+      honours: seed.honours,
+      quote: seed.quote,
+      sortOrder: seed.sortOrder,
+      isFeaturedHomepage: seed.isFeaturedHomepage ?? false,
+    };
+  });
+
+  const insertedStaffRoles = await db
+    .insert(sessionRole)
+    .values(staffRoleRows)
+    .onConflictDoNothing()
+    .returning({ id: sessionRole.id });
+
+  const insertedAlumniRoles = await db
+    .insert(sessionRole)
+    .values(alumniRoleRows)
+    .onConflictDoNothing()
+    .returning({ id: sessionRole.id });
+
   console.log(
     JSON.stringify(
       {
+        deansMessageInserted: insertedDeansMessage.length,
         projectsSeeded: projectRows.length,
         projectsInserted: insertedProjects.length,
         opportunitiesSeeded: opportunityRows.length,
         opportunitiesInserted: insertedOpportunities.length,
+        staffSeeded: staffRoleRows.length,
+        staffInserted: insertedStaffRoles.length,
+        alumniSeeded: alumniRoleRows.length,
+        alumniInserted: insertedAlumniRoles.length,
       },
       null,
       2,
