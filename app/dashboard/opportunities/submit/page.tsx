@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { RichTextEditor } from "@/components/dashboard/RichTextEditor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -26,10 +27,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { richTextDoc } from "@/db/json";
 import { opportunityTypes } from "@/lib/enums";
 import { opportunityTypeLabels } from "@/lib/format";
-import { textToRichTextDoc } from "@/lib/richtext";
+import { EMPTY_RICH_TEXT_DOC, isRichTextDocEmpty } from "@/lib/richtext";
 import { trpc } from "@/lib/trpc/client";
 
 const opportunitySchema = z.object({
@@ -46,7 +47,10 @@ const opportunitySchema = z.object({
   location: z.string().trim().min(2, "Enter a location.").max(128),
   applyUrl: z.string().trim().pipe(z.httpUrl("Enter a full URL starting with https://.")),
   deadline: z.string(),
-  description: z.string().trim().min(1, "Add eligibility and role details."),
+  descriptionJson: richTextDoc.refine(
+    (doc) => !isRichTextDocEmpty(doc),
+    "Add eligibility and role details.",
+  ),
 });
 
 type OpportunityValues = z.output<typeof opportunitySchema>;
@@ -65,7 +69,7 @@ export default function SubmitOpportunityPage() {
       location: "",
       applyUrl: "",
       deadline: "",
-      description: "",
+      descriptionJson: EMPTY_RICH_TEXT_DOC,
     } satisfies z.input<typeof opportunitySchema>,
   });
 
@@ -86,7 +90,7 @@ export default function SubmitOpportunityPage() {
       orgUrl: values.orgUrl || undefined,
       type: values.type,
       location: values.location,
-      descriptionJson: textToRichTextDoc(values.description),
+      descriptionJson: values.descriptionJson,
       applyUrl: values.applyUrl,
       deadline: values.deadline ? new Date(values.deadline).toISOString() : undefined,
       saveAsDraft,
@@ -224,15 +228,15 @@ export default function SubmitOpportunityPage() {
               </div>
               <FormField
                 control={form.control}
-                name="description"
+                name="descriptionJson"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-xs">Details & Eligibility</FormLabel>
+                    <FormLabel className="text-xs">Details &amp; Eligibility</FormLabel>
                     <FormControl>
-                      <Textarea
-                        rows={5}
-                        placeholder="Role overview, eligibility, duration, and stipend..."
-                        {...field}
+                      <RichTextEditor
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder="Describe the role overview, eligibility, duration, stipend, and how to apply..."
                       />
                     </FormControl>
                     <FormMessage />

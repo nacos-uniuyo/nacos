@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { ErrorState, ListSkeleton } from "@/components/dashboard/DashboardStates";
+import { RichTextEditor } from "@/components/dashboard/RichTextEditor";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -46,11 +47,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { richTextDoc, type RichTextDoc } from "@/db/json";
 import { useDashboardSession } from "@/lib/auth-client";
 import { projectCategories } from "@/lib/enums";
 import { projectCategoryLabels } from "@/lib/format";
-import { richTextDocToText, textToRichTextDoc } from "@/lib/richtext";
+import { EMPTY_RICH_TEXT_DOC, isRichTextDocEmpty } from "@/lib/richtext";
 import { trpc } from "@/lib/trpc/client";
 import { uploadImageToCloudinary } from "@/lib/upload";
 
@@ -68,7 +69,6 @@ const optionalUrl = z
 const projectSchema = z.object({
   title: z.string().trim().min(3, "Title must be at least 3 characters.").max(255),
   tagline: z.string().trim().min(5, "Tagline must be at least 5 characters.").max(255),
-  description: z.string().trim().min(1, "Describe the project."),
   department: z.string().min(1, "Select your department."),
   session: z.string(),
   category: z.enum(projectCategories),
@@ -101,6 +101,8 @@ function SubmitProjectContent() {
     { enabled: Boolean(editId) },
   );
 
+  const [descriptionJson, setDescriptionJson] = useState<RichTextDoc>(EMPTY_RICH_TEXT_DOC);
+  const [descriptionError, setDescriptionError] = useState<string | null>(null);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
   const [existingBannerUrl, setExistingBannerUrl] = useState<string | null>(null);
@@ -120,7 +122,6 @@ function SubmitProjectContent() {
     defaultValues: {
       title: "",
       tagline: "",
-      description: "",
       department: "",
       session: NO_SESSION,
       category: "software_engineering",
@@ -134,9 +135,6 @@ function SubmitProjectContent() {
       ? {
           title: existing.title,
           tagline: existing.tagline,
-          description: existing.descriptionJson
-            ? richTextDocToText(existing.descriptionJson)
-            : "",
           department: existing.departmentSlug ?? existing.departmentId,
           session: existing.sessionSlug ?? NO_SESSION,
           category: existing.category,
@@ -159,6 +157,10 @@ function SubmitProjectContent() {
     if (existing) {
       setExistingBannerUrl(existing.bannerUrl ?? null);
       setExistingBannerPublicId(existing.bannerPublicId ?? null);
+      if (existing.descriptionJson) {
+        const parsed = richTextDoc.safeParse(existing.descriptionJson);
+        if (parsed.success) setDescriptionJson(parsed.data);
+      }
     }
   }, [existing]);
 
@@ -210,6 +212,12 @@ function SubmitProjectContent() {
   });
 
   async function submit(values: ProjectValues, saveAsDraft: boolean) {
+    if (isRichTextDocEmpty(descriptionJson)) {
+      setDescriptionError("Describe the project.");
+      return;
+    }
+    setDescriptionError(null);
+
     let bannerUrl = existingBannerUrl;
     let bannerPublicId = existingBannerPublicId;
 
@@ -230,7 +238,7 @@ function SubmitProjectContent() {
     const payload = {
       title: values.title,
       tagline: values.tagline,
-      descriptionJson: textToRichTextDoc(values.description),
+      descriptionJson,
       departmentId: values.department,
       sessionId: values.session === NO_SESSION ? undefined : values.session,
       category: values.category,
@@ -339,23 +347,22 @@ function SubmitProjectContent() {
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="description"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs">Description</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          rows={6}
-                          placeholder="Problem, architecture, and tools used..."
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="flex flex-col gap-2">
+                  <label className="text-xs font-medium leading-none">Description</label>
+                  <RichTextEditor
+                    value={descriptionJson}
+                    onChange={(nextDoc) => {
+                      setDescriptionJson(nextDoc);
+                      if (descriptionError && !isRichTextDocEmpty(nextDoc)) {
+                        setDescriptionError(null);
+                      }
+                    }}
+                    placeholder="Describe the problem, architecture, tools used, and key outcomes..."
+                  />
+                  {descriptionError ? (
+                    <p className="text-xs font-medium text-destructive">{descriptionError}</p>
+                  ) : null}
+                </div>
               </CardContent>
             </Card>
 

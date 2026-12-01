@@ -1,9 +1,9 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, desc, eq, ilike, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { leadContributor, type PlatformSettingValue, richTextDoc } from "@/db/json";
+import { leadContributor, type PlatformSettingValue, richTextDoc, type SocialLinks } from "@/db/json";
 import {
   department,
   event,
@@ -19,9 +19,10 @@ import {
   sessionRole,
   user,
 } from "@/db/schema";
-import { richTextDocToText } from "@/lib/richtext";
+import { isRichTextDocEmpty, richTextDocToText } from "@/lib/richtext";
 import { generateUniqueSlug } from "@/lib/slug";
 import {
+  adminRosterEntry,
   deansMessageInput,
   deansMessageSummary,
   departmentSummary,
@@ -33,6 +34,9 @@ import {
   postSummary,
   projectCategory,
   projectSummary,
+  rosterSection,
+  rosterStatsSummary,
+  saveRosterMemberInput,
   schoolSessionSummary,
 } from "./contracts";
 import { DEANS_MESSAGE_KEY, getDeansMessage } from "./queries/leadership";
@@ -370,6 +374,7 @@ async function queryRoster(where?: SQL) {
       departmentSlug: department.slug,
       photoUrl: person.photoUrl,
       isFeaturedHomepage: sessionRole.isFeaturedHomepage,
+      honours: sessionRole.honours,
       quote: sessionRole.quote,
       currentRole: person.currentRole,
       currentCompany: person.currentCompany,
@@ -393,6 +398,7 @@ async function queryRoster(where?: SQL) {
       departmentSlug: row.departmentSlug ?? null,
       photoUrl: row.photoUrl ?? null,
       isFeaturedHomepage: row.isFeaturedHomepage,
+      honours: row.honours ?? null,
       quote: row.quote ?? null,
       currentRole: row.currentRole ?? null,
       currentCompany: row.currentCompany ?? null,
@@ -400,6 +406,7 @@ async function queryRoster(where?: SQL) {
       githubUrl: row.socials?.github ?? null,
       portfolioUrl: row.socials?.portfolio ?? null,
       bio: row.bioJson ? richTextDocToText(row.bioJson) : null,
+      bioJson: row.bioJson ?? null,
     })),
   );
 }
@@ -1198,6 +1205,26 @@ const settingRouter = router({
   deansMessage: publicProcedure.query(() => getDeansMessage()),
 });
 
+function revalidateRosterPaths(params: {
+  slug: string;
+  sessionSlug: string;
+  departmentSlug?: string | null;
+}) {
+  revalidatePath("/");
+  revalidatePath("/yearbook");
+  revalidatePath(`/yearbook/${params.slug}`);
+  revalidatePath(`/yearbook/session/${params.sessionSlug}`);
+  revalidatePath("/staff");
+  revalidatePath(`/staff/${params.slug}`);
+  revalidatePath("/executives");
+  revalidatePath("/departments");
+  if (params.departmentSlug) {
+    revalidatePath(`/departments/${params.departmentSlug}`);
+  }
+}
+
+const EXECUTIVE_TIERS = ["elected_exco", "aide", "dev_team"] as const;
+
 const adminRouter = router({
   /** Saves the Dean's message and refreshes the prerendered homepage that shows it. */
   updateDeansMessage: adminProcedure.input(deansMessageInput).mutation(async ({ input }) => {
@@ -1214,6 +1241,285 @@ const adminRouter = router({
     revalidatePath("/");
     return deansMessageSummary.parse(input);
   }),
+
+  rosterStats: adminProcedure.query(async () => {
+    const [alumniRow] = await db
+      .select({ count: count() })
+      .from(sessionRole)
+      .where(eq(sessionRole.tier, "alumni"));
+    const [staffRow] = await db
+      .select({ count: count() })
+      .from(sessionRole)
+      .where(eq(sessionRole.tier, "staff"));
+    const [execRow] = await db
+      .select({ count: count() })
+      .from(sessionRole)
+      .where(inArray(sessionRole.tier, [...EXECUTIVE_TIERS]));
+
+    return rosterStatsSummary.parse({
+      alumniCount: alumniRow?.count ?? 0,
+      staffCount: staffRow?.count ?? 0,
+      executivesCount: execRow?.count ?? 0,
+    });
+  }),
+
+  listRoster: adminProcedure
+    .input(z.object({ section: rosterSection }))
+    .query(async ({ input }) => {
+      const tierFilter =
+        input.section === "alumni"
+          ? eq(sessionRole.tier, "alumni")
+          : input.section === "staff"
+            ? eq(sessionRole.tier, "staff")
+            : inArray(sessionRole.tier, [...EXECUTIVE_TIERS]);
+
+      const rows = await db
+        .select({
+          roleId: sessionRole.id,
+          personId: person.id,
+          slug: person.slug,
+          fullName: person.fullName,
+          roleTitle: sessionRole.roleTitle,
+          tier: sessionRole.tier,
+          sessionSlug: schoolSession.slug,
+          sessionName: schoolSession.name,
+          departmentSlug: department.slug,
+          departmentName: department.name,
+          departmentShortName: department.shortName,
+          photoUrl: person.photoUrl,
+          photoPublicId: person.photoPublicId,
+          honours: sessionRole.honours,
+          quote: sessionRole.quote,
+          currentRole: person.currentRole,
+          currentCompany: person.currentCompany,
+          socials: person.socials,
+          bioJson: person.bioJson,
+          sortOrder: sessionRole.sortOrder,
+          isFeaturedHomepage: sessionRole.isFeaturedHomepage,
+          claimedByUserId: person.claimedByUserId,
+          createdAt: sessionRole.createdAt,
+        })
+        .from(sessionRole)
+        .innerJoin(person, eq(sessionRole.personId, person.id))
+        .innerJoin(schoolSession, eq(sessionRole.sessionId, schoolSession.id))
+        .leftJoin(department, eq(sessionRole.departmentId, department.id))
+        .where(tierFilter)
+        .orderBy(
+          desc(schoolSession.isCurrent),
+          desc(schoolSession.slug),
+          asc(sessionRole.sortOrder),
+          asc(person.fullName),
+        );
+
+      return z.array(adminRosterEntry).parse(
+        rows.map((row) => ({
+          roleId: row.roleId,
+          personId: row.personId,
+          slug: row.slug,
+          fullName: row.fullName,
+          roleTitle: row.roleTitle,
+          tier: row.tier,
+          sessionSlug: row.sessionSlug,
+          sessionName: row.sessionName,
+          departmentSlug: row.departmentSlug ?? null,
+          departmentName: row.departmentName ?? null,
+          departmentShortName: row.departmentShortName ?? null,
+          photoUrl: row.photoUrl ?? null,
+          photoPublicId: row.photoPublicId ?? null,
+          honours: row.honours ?? null,
+          quote: row.quote ?? null,
+          currentRole: row.currentRole ?? null,
+          currentCompany: row.currentCompany ?? null,
+          linkedinUrl: row.socials?.linkedin ?? null,
+          githubUrl: row.socials?.github ?? null,
+          portfolioUrl: row.socials?.portfolio ?? null,
+          bioJson: row.bioJson ?? null,
+          sortOrder: row.sortOrder,
+          isFeaturedHomepage: row.isFeaturedHomepage,
+          claimedByUserId: row.claimedByUserId ?? null,
+          createdAt: row.createdAt,
+        })),
+      );
+    }),
+
+  saveRosterMember: adminProcedure
+    .input(saveRosterMemberInput)
+    .mutation(async ({ input }) => {
+      const [sessionRow] = await db
+        .select({ id: schoolSession.id, slug: schoolSession.slug })
+        .from(schoolSession)
+        .where(eq(schoolSession.slug, input.sessionSlug))
+        .limit(1);
+
+      if (!sessionRow) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Selected academic session not found." });
+      }
+
+      let departmentId: string | null = null;
+      if (input.departmentSlug) {
+        const [deptRow] = await db
+          .select({ id: department.id })
+          .from(department)
+          .where(eq(department.slug, input.departmentSlug))
+          .limit(1);
+
+        if (!deptRow) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Selected department not found." });
+        }
+        departmentId = deptRow.id;
+      }
+
+      const bioJson =
+        input.bioJson && !isRichTextDocEmpty(input.bioJson) ? input.bioJson : null;
+
+      const buildSocials = (existing?: SocialLinks | null): SocialLinks | null => {
+        const next: SocialLinks = { ...existing };
+        if (input.linkedinUrl?.trim()) next.linkedin = input.linkedinUrl.trim();
+        else delete next.linkedin;
+        if (input.githubUrl?.trim()) next.github = input.githubUrl.trim();
+        else delete next.github;
+        if (input.portfolioUrl?.trim()) next.portfolio = input.portfolioUrl.trim();
+        else delete next.portfolio;
+        return Object.keys(next).length > 0 ? next : null;
+      };
+
+      const saved = await db.transaction(async (tx) => {
+        if (input.roleId) {
+          const [existingRole] = await tx
+            .select({
+              id: sessionRole.id,
+              personId: sessionRole.personId,
+              slug: person.slug,
+              socials: person.socials,
+            })
+            .from(sessionRole)
+            .innerJoin(person, eq(sessionRole.personId, person.id))
+            .where(eq(sessionRole.id, input.roleId))
+            .limit(1);
+
+          if (!existingRole) {
+            throw new TRPCError({ code: "NOT_FOUND", message: "Roster entry not found." });
+          }
+
+          await tx
+            .update(person)
+            .set({
+              fullName: input.fullName,
+              photoUrl: input.photoUrl || null,
+              photoPublicId: input.photoPublicId || null,
+              currentRole: input.currentRole?.trim() || null,
+              currentCompany: input.currentCompany?.trim() || null,
+              socials: buildSocials(existingRole.socials),
+              bioJson,
+            })
+            .where(eq(person.id, existingRole.personId));
+
+          await tx
+            .update(sessionRole)
+            .set({
+              sessionId: sessionRow.id,
+              departmentId,
+              tier: input.tier,
+              roleTitle: input.roleTitle,
+              honours: input.honours?.trim() || null,
+              quote: input.quote?.trim() || null,
+              sortOrder: input.sortOrder,
+              isFeaturedHomepage: input.isFeaturedHomepage,
+            })
+            .where(eq(sessionRole.id, existingRole.id));
+
+          return { roleId: existingRole.id, slug: existingRole.slug };
+        }
+
+        const slug = generateUniqueSlug(input.fullName);
+        const [createdPerson] = await tx
+          .insert(person)
+          .values({
+            slug,
+            fullName: input.fullName,
+            photoUrl: input.photoUrl || null,
+            photoPublicId: input.photoPublicId || null,
+            currentRole: input.currentRole?.trim() || null,
+            currentCompany: input.currentCompany?.trim() || null,
+            socials: buildSocials(null),
+            bioJson,
+          })
+          .returning({ id: person.id, slug: person.slug });
+
+        const [createdRole] = await tx
+          .insert(sessionRole)
+          .values({
+            personId: createdPerson.id,
+            sessionId: sessionRow.id,
+            departmentId,
+            tier: input.tier,
+            roleTitle: input.roleTitle,
+            honours: input.honours?.trim() || null,
+            quote: input.quote?.trim() || null,
+            sortOrder: input.sortOrder,
+            isFeaturedHomepage: input.isFeaturedHomepage,
+          })
+          .returning({ id: sessionRole.id });
+
+        return { roleId: createdRole.id, slug: createdPerson.slug };
+      });
+
+      revalidateRosterPaths({
+        slug: saved.slug,
+        sessionSlug: sessionRow.slug,
+        departmentSlug: input.departmentSlug,
+      });
+
+      return saved;
+    }),
+
+  deleteRosterMember: adminProcedure
+    .input(z.object({ roleId: z.string().uuid() }))
+    .mutation(async ({ input }) => {
+      const [target] = await db
+        .select({
+          roleId: sessionRole.id,
+          personId: person.id,
+          slug: person.slug,
+          claimedByUserId: person.claimedByUserId,
+          sessionSlug: schoolSession.slug,
+          departmentSlug: department.slug,
+        })
+        .from(sessionRole)
+        .innerJoin(person, eq(sessionRole.personId, person.id))
+        .innerJoin(schoolSession, eq(sessionRole.sessionId, schoolSession.id))
+        .leftJoin(department, eq(sessionRole.departmentId, department.id))
+        .where(eq(sessionRole.id, input.roleId))
+        .limit(1);
+
+      if (!target) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Roster entry not found." });
+      }
+
+      await db.transaction(async (tx) => {
+        await tx.delete(sessionRole).where(eq(sessionRole.id, target.roleId));
+
+        if (!target.claimedByUserId) {
+          const [remainingRole] = await tx
+            .select({ id: sessionRole.id })
+            .from(sessionRole)
+            .where(eq(sessionRole.personId, target.personId))
+            .limit(1);
+
+          if (!remainingRole) {
+            await tx.delete(person).where(eq(person.id, target.personId));
+          }
+        }
+      });
+
+      revalidateRosterPaths({
+        slug: target.slug,
+        sessionSlug: target.sessionSlug,
+        departmentSlug: target.departmentSlug,
+      });
+
+      return { deleted: true };
+    }),
 });
 
 /* -------------------------------------------------------------------------- */

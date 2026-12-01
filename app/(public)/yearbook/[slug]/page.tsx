@@ -213,17 +213,30 @@ export default async function AlumniProfilePage({ params }: Props) {
                   </dd>
                 </div>
 
-                {(person.currentRole || person.currentCompany) && (
-                  <div className="flex flex-col gap-1 pb-3 border-b border-[rgba(15,26,19,0.08)]">
-                    <dt className="text-[var(--muted)] font-medium flex items-center gap-1.5">
-                      <Briefcase size={14} className="text-[var(--green)]" />
-                      <span>Current Position</span>
-                    </dt>
-                    <dd className="font-semibold text-[var(--ink)] m-0">
-                      {person.currentRole}
-                      {person.currentRole && person.currentCompany ? ` at ${person.currentCompany}` : person.currentCompany}
-                    </dd>
-                  </div>
+                {(person.honours || person.currentRole || person.currentCompany) && (
+                  <>
+                    {person.honours && (
+                      <div className="flex flex-col gap-1 pb-3 border-b border-[rgba(15,26,19,0.08)]">
+                        <dt className="text-[var(--muted)] font-medium flex items-center gap-1.5">
+                          <Award size={14} className="text-[var(--green)]" />
+                          <span>Academic Honours</span>
+                        </dt>
+                        <dd className="font-semibold text-[var(--ink)] m-0">{person.honours}</dd>
+                      </div>
+                    )}
+                    {(person.currentRole || person.currentCompany) && (
+                      <div className="flex flex-col gap-1 pb-3 border-b border-[rgba(15,26,19,0.08)]">
+                        <dt className="text-[var(--muted)] font-medium flex items-center gap-1.5">
+                          <Briefcase size={14} className="text-[var(--green)]" />
+                          <span>Current Position</span>
+                        </dt>
+                        <dd className="font-semibold text-[var(--ink)] m-0">
+                          {person.currentRole}
+                          {person.currentRole && person.currentCompany ? ` at ${person.currentCompany}` : person.currentCompany}
+                        </dd>
+                      </div>
+                    )}
+                  </>
                 )}
               </dl>
 
@@ -253,24 +266,31 @@ export default async function AlumniProfilePage({ params }: Props) {
               )}
 
               <article className="prose-clean min-w-0">
-                <h2>Alumni Reflection &amp; Academic Journey</h2>
-                <p>
-                  Graduated with honours from the Department of {dept ? dept.name : "Computing"} at the Faculty of
-                  Computing, University of Uyo. During their tenure, they actively engaged in laboratory research,
-                  software design, and student leadership within the NACOS community.
-                </p>
-                <p>
-                  Their professional journey demonstrates the institutional rigor and practical capacity developed
-                  at the University of Uyo, bridging academic research with industry-grade software engineering,
-                  systems architecture, and data science.
-                </p>
-
-                <h3>Mentorship &amp; Industry Engagement</h3>
-                <p>
-                  Graduates in this directory contribute directly to the undergraduate
-                  experience through SIWES internship sponsorships, technical hackathon evaluation, and direct career
-                  mentorship for computing students.
-                </p>
+                {person.bioJson && person.bioJson.content.length > 0 ? (
+                  <RichTextRenderer doc={person.bioJson} />
+                ) : person.bio ? (
+                  <RichTextRenderer doc={person.bio} />
+                ) : (
+                  <>
+                    <h2>Alumni Reflection &amp; Academic Journey</h2>
+                    <p>
+                      Graduated from the Department of {dept ? dept.name : "Computing"} at the Faculty of
+                      Computing, University of Uyo. During their tenure, they actively engaged in laboratory research,
+                      software design, and student leadership within the NACOS community.
+                    </p>
+                    <p>
+                      Their professional journey demonstrates the institutional rigor and practical capacity developed
+                      at the University of Uyo, bridging academic research with industry-grade software engineering,
+                      systems architecture, and data science.
+                    </p>
+                    <h3>Mentorship &amp; Industry Engagement</h3>
+                    <p>
+                      Graduates in this directory contribute directly to the undergraduate
+                      experience through SIWES internship sponsorships, technical hackathon evaluation, and direct career
+                      mentorship for computing students.
+                    </p>
+                  </>
+                )}
               </article>
 
               {/* Other Members from the Same Cohort */}

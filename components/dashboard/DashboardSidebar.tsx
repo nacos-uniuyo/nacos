@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useCallback, useSyncExternalStore } from "react";
 import {
+  IconAward,
   IconBell,
   IconBookmark,
   IconBriefcase,
@@ -16,10 +17,12 @@ import {
   IconLayoutDashboard,
   IconMessage,
   IconMoon,
+  IconSchool,
   IconSettings,
   IconShield,
   IconSun,
   IconUser,
+  IconUserCheck,
   IconUsers,
 } from "@tabler/icons-react";
 import nacosLogoImg from "@/assets/images/nacos-logo.png";
@@ -137,9 +140,33 @@ export function DashboardSidebar(props: React.ComponentProps<typeof Sidebar>) {
       }
       if (url === "/dashboard/departments/notices") {
         void utils.coordinator.listNotices.prefetch();
+        return;
+      }
+      if (!isAdmin) return;
+      if (url === "/dashboard/control-center") {
+        void utils.setting.deansMessage.prefetch();
+        void utils.admin.rosterStats.prefetch();
+        return;
+      }
+      if (url === "/dashboard/alumni") {
+        void utils.admin.listRoster.prefetch({ section: "alumni" });
+        void utils.department.list.prefetch();
+        void utils.session.list.prefetch();
+        return;
+      }
+      if (url === "/dashboard/staff") {
+        void utils.admin.listRoster.prefetch({ section: "staff" });
+        void utils.department.list.prefetch();
+        void utils.session.list.prefetch();
+        return;
+      }
+      if (url === "/dashboard/executives") {
+        void utils.admin.listRoster.prefetch({ section: "executives" });
+        void utils.department.list.prefetch();
+        void utils.session.list.prefetch();
       }
     },
-    [isPending, user, isCoordinator, utils],
+    [isPending, user, isCoordinator, isAdmin, utils],
   );
 
   const adminLinks: SidebarLinkItem[] = isCoordinator
@@ -167,6 +194,9 @@ export function DashboardSidebar(props: React.ComponentProps<typeof Sidebar>) {
   const facultyAdminLinks: SidebarLinkItem[] = isAdmin
     ? [
         { title: "Control Center", url: "/dashboard/control-center", icon: IconSettings, exact: true },
+        { title: "Alumni", url: "/dashboard/alumni", icon: IconSchool, exact: false },
+        { title: "Staff", url: "/dashboard/staff", icon: IconUserCheck, exact: false },
+        { title: "Executives", url: "/dashboard/executives", icon: IconAward, exact: false },
         {
           title: "Dean's message",
           url: "/dashboard/deans-message",

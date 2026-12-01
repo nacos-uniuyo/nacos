@@ -1,7 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, History, MessageSquareQuote, Quote, Users } from "lucide-react";
+import {
+  ArrowRight,
+  Award,
+  GraduationCap,
+  History,
+  MessageSquareQuote,
+  Quote,
+  UserCheck,
+  Users,
+} from "lucide-react";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,6 +45,34 @@ const upcomingTools = [
 
 export default function ControlCenterPage() {
   const { data: deansMessage, isLoading, error } = trpc.setting.deansMessage.useQuery();
+  const { data: rosterStats, isLoading: statsLoading } = trpc.admin.rosterStats.useQuery();
+
+  const rosterTools = [
+    {
+      title: "Alumni & Yearbook",
+      description: "Manage graduating cohort profiles, honours, statements, and yearbook stories.",
+      href: "/dashboard/alumni",
+      cta: "Manage alumni",
+      count: rosterStats?.alumniCount,
+      icon: GraduationCap,
+    },
+    {
+      title: "Faculty Staff",
+      description: "Manage faculty leadership, heads of department, lecturers, and technologists.",
+      href: "/dashboard/staff",
+      cta: "Manage staff",
+      count: rosterStats?.staffCount,
+      icon: UserCheck,
+    },
+    {
+      title: "Executive Leadership",
+      description: "Manage elected council officers, presidential aides, and the software dev team.",
+      href: "/dashboard/executives",
+      cta: "Manage executives",
+      count: rosterStats?.executivesCount,
+      icon: Award,
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-6">
@@ -87,6 +124,33 @@ export default function ControlCenterPage() {
             )}
           </CardContent>
         </Card>
+
+        {rosterTools.map((tool) => (
+          <Card key={tool.title} className="rounded-2xl shadow-2xs">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <tool.icon className="size-4 text-primary" />
+                {tool.title}
+              </CardTitle>
+              <CardDescription>{tool.description}</CardDescription>
+            </CardHeader>
+            <CardContent className="mt-auto flex items-center justify-between gap-3">
+              {statsLoading ? (
+                <Skeleton className="h-5 w-20 rounded-full" />
+              ) : (
+                <Badge variant="secondary" className="rounded-full text-[11px]">
+                  {tool.count ?? 0} record{tool.count === 1 ? "" : "s"}
+                </Badge>
+              )}
+              <Button asChild size="sm" variant="outline" className="h-8 rounded-xl px-3 text-xs">
+                <Link href={tool.href}>
+                  {tool.cta}
+                  <ArrowRight className="size-3.5" />
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        ))}
 
         {upcomingTools.map((tool) => (
           <Card key={tool.title} className="rounded-2xl shadow-2xs">
