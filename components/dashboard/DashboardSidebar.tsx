@@ -99,7 +99,8 @@ export function DashboardSidebar(props: React.ComponentProps<typeof Sidebar>) {
         return;
       }
       if (url === "/dashboard/opportunities") {
-        void utils.opportunity.mySubmissions.prefetch();
+        void utils.opportunity.list.prefetch();
+        void utils.department.list.prefetch();
         return;
       }
       if (url === "/dashboard/opportunities/saved") {
