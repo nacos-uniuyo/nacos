@@ -107,7 +107,7 @@ function SearchBox({
           id: `o-${o.id}`,
           title: o.title,
           meta: `Opportunity · ${o.orgName}`,
-          href: "/dashboard/opportunities",
+          href: "/dashboard/opportunities?tab=mine",
           kind: "opportunity",
         });
       }
