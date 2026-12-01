@@ -6,14 +6,15 @@ import { useState } from "react";
 import { AlertCircle, ArrowLeft, Loader2, Send } from "lucide-react";
 import { toast } from "sonner";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { RichTextEditor } from "@/components/dashboard/RichTextEditor";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { textToRichTextDoc } from "@/lib/richtext";
+import type { RichTextDoc } from "@/db/json";
+import { EMPTY_RICH_TEXT_DOC, isRichTextDocEmpty } from "@/lib/richtext";
 import { trpc } from "@/lib/trpc/client";
 
 export default function NewNoticePage() {
@@ -21,7 +22,7 @@ export default function NewNoticePage() {
   const utils = trpc.useUtils();
 
   const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
+  const [contentJson, setContentJson] = useState<RichTextDoc>(EMPTY_RICH_TEXT_DOC);
   const [isPinned, setIsPinned] = useState(false);
   const [published, setPublished] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -47,14 +48,14 @@ export default function NewNoticePage() {
       return;
     }
 
-    if (!content.trim()) {
+    if (isRichTextDocEmpty(contentJson)) {
       setErrorMsg("Notice content cannot be empty.");
       return;
     }
 
     createMutation.mutate({
       title: title.trim(),
-      contentJson: textToRichTextDoc(content.trim()),
+      contentJson,
       isPinned,
       published,
     });
@@ -100,16 +101,11 @@ export default function NewNoticePage() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="content" className="text-xs">
-                Content
-              </Label>
-              <Textarea
-                id="content"
-                placeholder="Write announcement details and deadlines..."
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                rows={7}
-                required
+              <Label className="text-xs">Content</Label>
+              <RichTextEditor
+                value={contentJson}
+                onChange={setContentJson}
+                placeholder="Write announcement details, schedules, and instructions..."
               />
             </div>
 

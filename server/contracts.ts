@@ -57,6 +57,7 @@ export const personSummary = z.object({
   photoUrl: z.string().nullable(),
   isFeaturedHomepage: z.boolean(),
   quote: z.string().nullable().optional(),
+  honours: z.string().nullable().optional(),
   matricNumber: z.string().nullable().optional(),
   currentRole: z.string().nullable().optional(),
   currentCompany: z.string().nullable().optional(),
@@ -67,6 +68,7 @@ export const personSummary = z.object({
   email: z.string().nullable().optional(),
   officeLocation: z.string().nullable().optional(),
   bio: z.string().nullable().optional(),
+  bioJson: richTextDoc.nullable().optional(),
   researchAreas: z.array(z.string()).optional(),
 });
 
@@ -267,3 +269,78 @@ export const deansMessageInput = z.object({
 });
 
 export type DeansMessageInput = z.infer<typeof deansMessageInput>;
+
+export const rosterSection = z.enum(["alumni", "staff", "executives"]);
+export type RosterSection = z.infer<typeof rosterSection>;
+
+export const executiveTier = z.enum(["elected_exco", "aide", "dev_team"]);
+export type ExecutiveTier = z.infer<typeof executiveTier>;
+
+const optionalHttpUrl = z
+  .string()
+  .trim()
+  .refine(
+    (value) => !value || z.httpUrl().safeParse(value).success,
+    "Enter a valid URL starting with https:// or http://.",
+  );
+
+export const adminRosterEntry = z.object({
+  roleId: z.string().uuid(),
+  personId: z.string().uuid(),
+  slug: z.string(),
+  fullName: z.string(),
+  roleTitle: z.string(),
+  tier: roleTier,
+  sessionSlug: z.string(),
+  sessionName: z.string(),
+  departmentSlug: z.string().nullable(),
+  departmentName: z.string().nullable(),
+  departmentShortName: z.string().nullable(),
+  photoUrl: z.string().nullable(),
+  photoPublicId: z.string().nullable(),
+  honours: z.string().nullable(),
+  quote: z.string().nullable(),
+  currentRole: z.string().nullable(),
+  currentCompany: z.string().nullable(),
+  linkedinUrl: z.string().nullable(),
+  githubUrl: z.string().nullable(),
+  portfolioUrl: z.string().nullable(),
+  bioJson: richTextDoc.nullable(),
+  sortOrder: z.number(),
+  isFeaturedHomepage: z.boolean(),
+  claimedByUserId: z.string().uuid().nullable(),
+  createdAt: z.date().or(z.string()),
+});
+
+export type AdminRosterEntry = z.infer<typeof adminRosterEntry>;
+
+export const saveRosterMemberInput = z.object({
+  roleId: z.string().uuid().optional(),
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(128),
+  roleTitle: z.string().trim().min(2, "Role or title must be at least 2 characters.").max(128),
+  tier: roleTier,
+  sessionSlug: z.string().trim().min(1, "Select an academic session."),
+  departmentSlug: z.string().nullable(),
+  photoUrl: z.string().trim().nullable().optional(),
+  photoPublicId: z.string().trim().nullable().optional(),
+  honours: z.string().trim().max(255).nullable().optional(),
+  quote: z.string().trim().max(1000).nullable().optional(),
+  currentRole: z.string().trim().max(128).nullable().optional(),
+  currentCompany: z.string().trim().max(128).nullable().optional(),
+  linkedinUrl: optionalHttpUrl.nullable().optional(),
+  githubUrl: optionalHttpUrl.nullable().optional(),
+  portfolioUrl: optionalHttpUrl.nullable().optional(),
+  bioJson: richTextDoc.nullable().optional(),
+  sortOrder: z.number().int().min(0).max(9999),
+  isFeaturedHomepage: z.boolean(),
+});
+
+export type SaveRosterMemberInput = z.infer<typeof saveRosterMemberInput>;
+
+export const rosterStatsSummary = z.object({
+  alumniCount: z.number(),
+  staffCount: z.number(),
+  executivesCount: z.number(),
+});
+
+export type RosterStatsSummary = z.infer<typeof rosterStatsSummary>;

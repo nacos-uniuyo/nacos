@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { BookOpen, Building2, Mail, MapPin } from "lucide-react";
 import { JsonLd } from "@/components/JsonLd";
 import { PageHero } from "@/components/PageHero";
+import { RichTextRenderer } from "@/components/RichTextRenderer";
 import { SocialIconList } from "@/components/SocialIconList";
 import { StaffCard } from "@/components/StaffCard";
 import { breadcrumbSchema, personSchema } from "@/lib/schema";
@@ -176,12 +177,14 @@ export default async function StaffProfilePage({ params }: Props) {
                 </blockquote>
               )}
 
-              {person.bio && (
+              {(person.bioJson && person.bioJson.content.length > 0) || person.bio ? (
                 <section className="flex flex-col gap-4">
                   <h2 className="serif text-2xl text-[var(--ink)] m-0">About &amp; Responsibilities</h2>
-                  <p className="text-[16px] leading-relaxed text-[var(--muted)] m-0">{person.bio}</p>
+                  <article className="prose-clean min-w-0">
+                    <RichTextRenderer doc={person.bioJson ?? person.bio} />
+                  </article>
                 </section>
-              )}
+              ) : null}
 
               {person.researchAreas && person.researchAreas.length > 0 && (
                 <section className="flex flex-col gap-4 pt-4">

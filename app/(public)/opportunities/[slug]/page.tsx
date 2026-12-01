@@ -113,7 +113,9 @@ export default async function OpportunityDetailPage({ params }: Props) {
   const Icon = TYPE_ICONS[opportunity.type] ?? Briefcase;
 
   const articleDoc =
-    opportunity.descriptionJson ??
+    (opportunity.descriptionJson && opportunity.descriptionJson.content.length > 0
+      ? opportunity.descriptionJson
+      : null) ??
     OPPORTUNITY_ARTICLES[opportunity.slug] ??
     `Detailed information and submission guidelines for ${opportunity.title}.\n\nProvided by ${
       opportunity.orgName
