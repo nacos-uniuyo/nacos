@@ -821,6 +821,57 @@ export const coordinatorRouter = router({
     }),
 
   /**
+   * Takes down an approved opportunity that should not be public, such as a scam, by deleting it.
+   * Its bookmarks are deleted with it, then the public pages that listed it are refreshed.
+   */
+  takeDownOpportunity: departmentEditorProcedure
+    .input(z.object({ id: z.string().uuid() }))
+    .mutation(async ({ input }) => {
+      const [opp] = await db
+        .select({
+          id: opportunity.id,
+          status: opportunity.status,
+        })
+        .from(opportunity)
+        .where(eq(opportunity.id, input.id));
+
+      if (!opp) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Opportunity not found.",
+        });
+      }
+
+      if (opp.status !== "approved") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Only approved opportunities can be taken down.",
+        });
+      }
+
+      const [deleted] = await db
+        .delete(opportunity)
+        .where(and(eq(opportunity.id, input.id), eq(opportunity.status, "approved")))
+        .returning({
+          id: opportunity.id,
+          slug: opportunity.slug,
+        });
+
+      if (!deleted) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "This opportunity was taken down by someone else. Refresh to be updated.",
+        });
+      }
+
+      revalidatePath("/opportunities");
+      revalidatePath(`/opportunities/${deleted.slug}`);
+      revalidatePath("/departments/[slug]", "page");
+
+      return deleted;
+    }),
+
+  /**
    * Lists departmental notices scoped to coordinator's department.
    */
   listNotices: departmentEditorProcedure
