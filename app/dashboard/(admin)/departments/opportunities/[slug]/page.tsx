@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { useRouter } from "nextjs-toploader/app";
 import {
   ArrowLeft,
   CheckCircle2,
   ExternalLink,
   Loader2,
   MessageSquare,
+  Trash2,
   User,
   XCircle,
 } from "lucide-react";
@@ -36,6 +38,8 @@ export default function CoordinatorOpportunityDetailPage() {
 
   const [confirmApprove, setConfirmApprove] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
+  const [confirmTakeDown, setConfirmTakeDown] = useState(false);
+  const router = useRouter();
 
   const reviewMutation = trpc.coordinator.reviewOpportunity.useMutation({
     onSuccess: async (updated) => {
@@ -47,6 +51,16 @@ export default function CoordinatorOpportunityDetailPage() {
       );
       setConfirmApprove(false);
       setRejectOpen(false);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const takeDownMutation = trpc.coordinator.takeDownOpportunity.useMutation({
+    onSuccess: async () => {
+      await utils.coordinator.listOpportunities.invalidate();
+      await utils.coordinator.getDepartmentOverview.invalidate();
+      toast.success("Opportunity taken down.");
+      router.push(QUEUE_HREF);
     },
     onError: (err) => toast.error(err.message),
   });
@@ -259,13 +273,61 @@ export default function CoordinatorOpportunityDetailPage() {
               </CardContent>
             </Card>
           ) : opp.status === "approved" ? (
-            <Alert className="rounded-2xl">
-              <CheckCircle2 />
-              <AlertTitle>Approved</AlertTitle>
-              <AlertDescription className="text-xs">
-                Live on the opportunities board.
-              </AlertDescription>
-            </Alert>
+            <div className="flex flex-col gap-3">
+              <Alert className="rounded-2xl">
+                <CheckCircle2 />
+                <AlertTitle>Approved</AlertTitle>
+                <AlertDescription className="text-xs">
+                  Live on the opportunities board.
+                </AlertDescription>
+              </Alert>
+
+              {confirmTakeDown ? (
+                <div className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3.5">
+                  <p className="text-xs text-foreground">
+                    Permanently delete <strong>{opp.title}</strong>? It will be removed from the
+                    public board and from saved lists. This cannot be undone.
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      className="h-8 flex-1 rounded-xl text-xs"
+                      onClick={() => takeDownMutation.mutate({ id: opp.id })}
+                      disabled={takeDownMutation.isPending}
+                    >
+                      {takeDownMutation.isPending ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        "Delete permanently"
+                      )}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 rounded-xl text-xs"
+                      onClick={() => setConfirmTakeDown(false)}
+                      disabled={takeDownMutation.isPending}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-9 w-full rounded-xl border-rose-500/25 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => setConfirmTakeDown(true)}
+                >
+                  <Trash2 className="size-3.5" />
+                  Take down
+                </Button>
+              )}
+            </div>
           ) : null}
         </div>
       </div>
