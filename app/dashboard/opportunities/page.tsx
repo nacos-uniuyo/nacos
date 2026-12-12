@@ -92,7 +92,7 @@ function MyOpportunities() {
       </div>
 
       {isLoading ? (
-        <CardGridSkeleton count={2} />
+        <CardGridSkeleton count={2} className="md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2" />
       ) : error ? (
         <ErrorState title="Could not load opportunities" message={error.message} />
       ) : filtered.length === 0 ? (
@@ -106,15 +106,15 @@ function MyOpportunities() {
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           {filtered.map((opp) => (
             <article
               key={opp.id}
-              className="flex flex-col justify-between gap-4 rounded-2xl border bg-card p-5 shadow-2xs transition-colors hover:border-primary/25"
+              className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border bg-card p-5 shadow-2xs transition-colors hover:border-primary/25"
             >
               <div className="flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-xs font-semibold text-sky-600 dark:text-sky-400">
                       {opp.orgName.slice(0, 2).toUpperCase()}
                     </span>
