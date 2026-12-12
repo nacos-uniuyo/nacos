@@ -72,14 +72,15 @@ function MyOpportunities() {
 
   return (
     <>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-3">
         <PillTabs
           label="Filter opportunities by status"
           value={filter}
           onValueChange={setFilter}
           tabs={tabs}
+          className="min-w-0 flex-[1_1_18rem] sm:flex-wrap"
         />
-        <div className="relative w-full sm:w-64">
+        <div className="relative min-w-0 w-full flex-[1_1_18rem] sm:max-w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search opportunities..."
