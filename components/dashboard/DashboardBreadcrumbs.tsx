@@ -39,9 +39,9 @@ export function DashboardBreadcrumbs() {
   if (segments.length === 0) {
     return (
       <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbPage>{root.label}</BreadcrumbPage>
+        <BreadcrumbList className="min-w-0 flex-nowrap overflow-hidden">
+          <BreadcrumbItem className="min-w-0">
+            <BreadcrumbPage className="truncate">{root.label}</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
@@ -50,9 +50,9 @@ export function DashboardBreadcrumbs() {
 
   return (
     <Breadcrumb>
-      <BreadcrumbList>
-        <BreadcrumbItem>
-          <BreadcrumbLink asChild>
+      <BreadcrumbList className="min-w-0 flex-nowrap overflow-hidden">
+        <BreadcrumbItem className="min-w-0">
+          <BreadcrumbLink asChild className="truncate">
             <Link href={root.href}>{root.label}</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
@@ -64,11 +64,11 @@ export function DashboardBreadcrumbs() {
           return (
             <Fragment key={href}>
               <BreadcrumbSeparator />
-              <BreadcrumbItem>
+              <BreadcrumbItem className="min-w-0">
                 {isLast ? (
-                  <BreadcrumbPage>{label}</BreadcrumbPage>
+                  <BreadcrumbPage className="truncate">{label}</BreadcrumbPage>
                 ) : (
-                  <BreadcrumbLink asChild>
+                  <BreadcrumbLink asChild className="truncate">
                     <Link href={href}>{label}</Link>
                   </BreadcrumbLink>
                 )}

@@ -2,6 +2,7 @@ import { AlertCircle, Inbox, Plus } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 const SPARKLE_POSITIONS = [
   "left-[8%] top-[14%] size-2",
@@ -45,9 +46,13 @@ export function ListSkeleton({ count = 3 }: { count?: number }) {
   );
 }
 
-export function CardGridSkeleton({ count = 3 }: { count?: number }) {
+export function CardGridSkeleton({ count = 3, className }: { count?: number; className?: string }) {
   return (
-    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Loading">
+    <div
+      className={cn("grid gap-5 md:grid-cols-2 xl:grid-cols-3", className)}
+      aria-busy="true"
+      aria-label="Loading"
+    >
       {Array.from({ length: count }, (_, index) => (
         <Card key={index} className="overflow-hidden rounded-2xl py-0 shadow-2xs">
           <Skeleton className="h-36 w-full rounded-none" />

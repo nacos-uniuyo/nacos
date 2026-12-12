@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
+import { Suspense, useMemo, useState } from "react";
 import {
   AlertCircle,
   Briefcase,
@@ -11,6 +13,7 @@ import {
   PlusCircle,
   Search,
 } from "lucide-react";
+import { BrowseOpportunities } from "@/components/dashboard/BrowseOpportunities";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { CardGridSkeleton, EmptyState, ErrorState } from "@/components/dashboard/DashboardStates";
 import { PillTabs } from "@/components/dashboard/PillTabs";
@@ -23,8 +26,14 @@ import { formatDate, opportunityTypeLabels } from "@/lib/format";
 import { trpc } from "@/lib/trpc/client";
 
 type FilterKey = "all" | OpportunityStatus;
+type View = "browse" | "mine";
 
-export default function MyOpportunitiesPage() {
+const viewTabs = [
+  { value: "browse", label: "Browse" },
+  { value: "mine", label: "My posts" },
+] as const;
+
+function MyOpportunities() {
   const [filter, setFilter] = useState<FilterKey>("all");
   const [search, setSearch] = useState("");
   const { data: opportunities, isLoading, error } = trpc.opportunity.mySubmissions.useQuery();
@@ -62,27 +71,16 @@ export default function MyOpportunitiesPage() {
   ] as const;
 
   return (
-    <div className="flex flex-col gap-6">
-      <DashboardHeader
-        title="Opportunities"
-        action={
-          <Button asChild size="sm" className="h-9 rounded-xl px-4 text-xs">
-            <Link href="/dashboard/opportunities/submit">
-              <PlusCircle className="size-3.5" />
-              Post Opportunity
-            </Link>
-          </Button>
-        }
-      />
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <>
+      <div className="flex flex-wrap items-center gap-3">
         <PillTabs
           label="Filter opportunities by status"
           value={filter}
           onValueChange={setFilter}
           tabs={tabs}
+          className="min-w-0 flex-[1_1_18rem] sm:flex-wrap"
         />
-        <div className="relative w-full sm:w-64">
+        <div className="relative min-w-0 w-full flex-[1_1_18rem] sm:max-w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search opportunities..."
@@ -94,7 +92,7 @@ export default function MyOpportunitiesPage() {
       </div>
 
       {isLoading ? (
-        <CardGridSkeleton count={2} />
+        <CardGridSkeleton count={2} className="md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2" />
       ) : error ? (
         <ErrorState title="Could not load opportunities" message={error.message} />
       ) : filtered.length === 0 ? (
@@ -108,15 +106,15 @@ export default function MyOpportunitiesPage() {
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           {filtered.map((opp) => (
             <article
               key={opp.id}
-              className="flex flex-col justify-between gap-4 rounded-2xl border bg-card p-5 shadow-2xs transition-colors hover:border-primary/25"
+              className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border bg-card p-5 shadow-2xs transition-colors hover:border-primary/25"
             >
               <div className="flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-xs font-semibold text-sky-600 dark:text-sky-400">
                       {opp.orgName.slice(0, 2).toUpperCase()}
                     </span>
@@ -175,6 +173,49 @@ export default function MyOpportunitiesPage() {
           ))}
         </div>
       )}
+    </>
+  );
+}
+
+function OpportunitiesContent() {
+  const router = useRouter();
+  const view: View = useSearchParams().get("tab") === "mine" ? "mine" : "browse";
+
+  return (
+    <>
+      <PillTabs
+        label="Choose which opportunities to show"
+        value={view}
+        onValueChange={(next) =>
+          router.replace(
+            next === "mine" ? "/dashboard/opportunities?tab=mine" : "/dashboard/opportunities",
+          )
+        }
+        tabs={viewTabs}
+      />
+      {view === "mine" ? <MyOpportunities /> : <BrowseOpportunities />}
+    </>
+  );
+}
+
+export default function OpportunitiesPage() {
+  return (
+    <div className="flex flex-col gap-6">
+      <DashboardHeader
+        title="Opportunities"
+        action={
+          <Button asChild size="sm" className="h-9 rounded-xl px-4 text-xs">
+            <Link href="/dashboard/opportunities/submit">
+              <PlusCircle className="size-3.5" />
+              Post Opportunity
+            </Link>
+          </Button>
+        }
+      />
+
+      <Suspense fallback={<CardGridSkeleton count={4} />}>
+        <OpportunitiesContent />
+      </Suspense>
     </div>
   );
 }

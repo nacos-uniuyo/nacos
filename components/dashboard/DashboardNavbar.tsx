@@ -107,7 +107,7 @@ function SearchBox({
           id: `o-${o.id}`,
           title: o.title,
           meta: `Opportunity · ${o.orgName}`,
-          href: "/dashboard/opportunities",
+          href: "/dashboard/opportunities?tab=mine",
           kind: "opportunity",
         });
       }
@@ -164,7 +164,7 @@ function SearchBox({
 
   return (
     <div
-      className="relative hidden w-full max-w-xs md:block lg:max-w-sm"
+      className="relative hidden min-w-0 flex-1 basis-40 md:block md:max-w-44 lg:max-w-64 xl:max-w-sm"
       onMouseEnter={prefetchSearchData}
       onFocusCapture={prefetchSearchData}
     >
@@ -334,7 +334,7 @@ function NotificationsPopover({
           variant="outline"
           size="icon-sm"
           aria-label={alerts.length > 0 ? `Alerts, ${alerts.length}` : "Alerts"}
-          className="relative size-9 rounded-xl bg-background shadow-none"
+          className="relative size-9 shrink-0 rounded-xl bg-background shadow-none"
         >
           <Bell className="size-4 text-muted-foreground" />
           {alerts.length > 0 ? (
@@ -428,20 +428,20 @@ export function DashboardNavbar() {
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b bg-card/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <SidebarTrigger variant="outline" className="size-9 shrink-0 rounded-xl bg-background shadow-none" />
-        <Separator orientation="vertical" className="hidden h-4! sm:block" />
-        <div className="hidden sm:block">
+        <Separator orientation="vertical" className="hidden h-4! sm:block md:hidden lg:block" />
+        <div className="hidden min-w-0 sm:block md:hidden lg:block">
           <DashboardBreadcrumbs />
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <SearchBox isAuthenticated={isAuthenticated} isCoordinator={isCoordinator} />
         <NotificationsPopover isAuthenticated={isAuthenticated} isCoordinator={isCoordinator} />
 
         {isPending || !user ? (
           <div className="flex items-center gap-2.5 p-1 pr-2">
             <Skeleton className="size-9 rounded-full" />
-            <div className="hidden flex-col gap-1 sm:flex">
+            <div className="hidden flex-col gap-1 sm:flex md:hidden xl:flex">
               <Skeleton className="h-3 w-24" />
               <Skeleton className="h-2.5 w-14" />
             </div>
@@ -451,7 +451,7 @@ export function DashboardNavbar() {
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="flex cursor-pointer items-center gap-2.5 rounded-xl p-1 pr-2 text-left transition-colors hover:bg-muted/70"
+                className="flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl p-1 pr-2 text-left transition-colors hover:bg-muted/70"
               >
                 <span className="relative">
                   <Avatar className="size-9">
@@ -462,7 +462,7 @@ export function DashboardNavbar() {
                   </Avatar>
                   <span className="absolute bottom-0 right-0 size-2.5 rounded-full bg-emerald-500 ring-2 ring-card" />
                 </span>
-                <span className="hidden flex-col sm:flex">
+                <span className="hidden flex-col sm:flex md:hidden xl:flex">
                   <span className="max-w-36 truncate text-xs font-semibold leading-tight text-foreground">
                     {user.name}
                   </span>
