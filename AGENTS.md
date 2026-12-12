@@ -29,6 +29,8 @@ If subsequent commits land on an open pull request, review the title and descrip
 
 For meaningful application code changes, run the repository review workflows to address standards and spec compliance before presenting a PR. Minor documentation, markdown adjustments, and trivial copy edits do not require review passes and can be handled directly.
 
+Anyone other than `mikelneonedwin` who opens a pull request in this repository must request a review from `mikelneonedwin` and add him as a reviewer before the pull request is presented as ready to merge. Pull requests opened by `mikelneonedwin` himself do not need a self-review request.
+
 ## Development and code conventions
 
 Never create, move, copy, read, or edit `.env` or `.env.local` files; only `.env.example` may be read and edited. Never use `grep`; always use `ripgrep` (`rg`).
